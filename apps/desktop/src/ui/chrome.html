@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DMMGameBrowser Sidebar</title>
+  <link rel="icon" type="image/png" href="/icon.png" />
   <style>
     :root,
     [data-theme="dark"] {
@@ -399,9 +400,7 @@
     <!-- Top Brand + Collapse -->
     <div class="rail-top">
       <div class="brand hide-collapsed">
-        <div class="brand-icon">
-          <svg class="ico ico-sm" viewBox="0 0 16 16"><path d="M8 1.8L13.6 5v6L8 14.2 2.4 11V5L8 1.8z"/><path d="M8 1.8v6.2m0 0l5.6-3M8 8L2.4 5"/></svg>
-        </div>
+        <img src="/icon.png" alt="DMMGameBrowser" style="width:22px;height:22px;border-radius:6px;flex-shrink:0;display:block" />
         <span class="brand-name">DMMBrowser</span>
       </div>
       <button class="icon-btn" id="btn-collapse" title="收起 / 展开侧栏 (Ctrl+B)">
@@ -691,7 +690,11 @@
           showToast("请先填写上游代理地址");
           return;
         }
-        showToast(res.enabled ? "已开启日区代理" : "已切回直连");
+        if (res.autoDetectedLabel) {
+          showToast(`已自动连接 ${res.autoDetectedLabel}`);
+        } else {
+          showToast(res.enabled ? "已开启日区代理" : "已切回直连");
+        }
         await refreshAll();
       } catch (err) {
         showToast(err.message);

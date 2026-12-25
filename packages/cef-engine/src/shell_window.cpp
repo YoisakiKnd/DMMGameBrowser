@@ -17,6 +17,10 @@
 #include "include/views/cef_fill_layout.h"
 #include "include/wrapper/cef_helpers.h"
 
+#if defined(OS_WIN)
+#include <windows.h>
+#endif
+
 namespace dgb::cef {
 
 namespace {
@@ -347,6 +351,18 @@ void DgbShellWindow::OnWindowCreated(CefRefPtr<CefWindow> window) {
 
   window_->CenterWindow(CefSize(opts_.width + kSidebarExpandedWidth, opts_.height));
   window_->Show();
+
+#if defined(OS_WIN)
+  if (HWND hwnd = window_->GetWindowHandle()) {
+    HINSTANCE hinst = GetModuleHandleW(nullptr);
+    HICON hbig = static_cast<HICON>(
+        LoadImageW(hinst, MAKEINTRESOURCEW(101), IMAGE_ICON, 256, 256, LR_DEFAULTCOLOR));
+    HICON hsmall = static_cast<HICON>(
+        LoadImageW(hinst, MAKEINTRESOURCEW(101), IMAGE_ICON, 32, 32, LR_DEFAULTCOLOR));
+    if (hbig) SendMessageW(hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(hbig));
+    if (hsmall) SendMessageW(hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(hsmall));
+  }
+#endif
 
   std::fprintf(stdout,
                "[DGB-CEF] Unified multi-tab Alloy shell ready (%dx%d, chrome=%s)\n",

@@ -1,6 +1,6 @@
 {
   "name": "dmm-game-browser",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Low-memory, multi-platform DMM/FANZA game browser (C++20 core + custom CEF + Bun desktop + React Native mobile)",
   "workspaces": [

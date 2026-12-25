@@ -4,6 +4,7 @@ import net from "node:net";
 import { resolve } from "node:path";
 import embeddedUiHtml from "../ui/index.html" with { type: "text" };
 import embeddedChromeHtml from "../ui/chrome.html" with { type: "text" };
+import embeddedIconPngPath from "../../../../assets/icon-96.png" with { type: "file" };
 import { NativeCore } from "../ffi/core";
 import { DmmSplitProxy, type SplitProxyStats } from "../proxy/split-proxy";
 import {
@@ -75,6 +76,10 @@ export class DesktopLauncherServer {
     this.cef = new CefProcessManager(opts.repoRoot);
     this.sync = new DesktopSyncService(this.store, this.cef);
     this.shell = new CefShellBridge();
+    const savedTheme = this.store.getSettings().theme;
+    if (savedTheme === "light" || savedTheme === "dark") {
+      this.shell.setTheme(savedTheme);
+    }
     this.uiHtmlPath = resolve(import.meta.dir, "../ui/index.html");
     this.chromeHtmlPath = resolve(import.meta.dir, "../ui/chrome.html");
 
@@ -280,12 +285,56 @@ export class DesktopLauncherServer {
     });
   }
 
+  private async detectLocalProxies(): Promise<
+    Array<{ url: string; label: string; port: number }>
+  > {
+    const candidates = [
+      { port: 7897, scheme: "http", label: "Clash Verge / Mihomo" },
+      { port: 7890, scheme: "http", label: "Clash / Mihomo" },
+      { port: 7891, scheme: "socks5", label: "Clash SOCKS5" },
+      { port: 10809, scheme: "http", label: "v2rayN HTTP" },
+      { port: 10808, scheme: "socks5", label: "v2rayN SOCKS5" },
+      { port: 20171, scheme: "http", label: "v2rayA / Sing-box" },
+      { port: 6152, scheme: "http", label: "Surge HTTP" },
+      { port: 8889, scheme: "http", label: "本地 HTTP 代理" },
+      { port: 1080, scheme: "socks5", label: "本地 SOCKS5 代理" },
+    ];
+    const probe = (c: (typeof candidates)[number]) =>
+      new Promise<{ url: string; label: string; port: number } | null>((resolveProbe) => {
+        const sock = net.createConnection({ host: "127.0.0.1", port: c.port });
+        const done = (ok: boolean) => {
+          sock.removeAllListeners();
+          sock.destroy();
+          resolveProbe(
+            ok ? { url: `${c.scheme}://127.0.0.1:${c.port}`, label: c.label, port: c.port } : null
+          );
+        };
+        sock.setTimeout(220);
+        sock.once("connect", () => done(true));
+        sock.once("timeout", () => done(false));
+        sock.once("error", () => done(false));
+      });
+    return (await Promise.all(candidates.map(probe))).filter(
+      (x): x is NonNullable<typeof x> => x !== null
+    );
+  }
+
   private async handleRequest(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const path = url.pathname;
     const method = req.method.toUpperCase();
 
     try {
+      if (method === "GET" && path === "/icon.png") {
+        const iconFile = Bun.file(embeddedIconPngPath);
+        return new Response(iconFile, {
+          headers: {
+            "Content-Type": "image/png",
+            "Cache-Control": "public, max-age=86400",
+          },
+        });
+      }
+
       if (method === "GET" && (path === "/" || path === "/index.html")) {
         // In dev mode, read from disk for live reload; in compiled binary, use embedded HTML.
         const html = existsSync(this.uiHtmlPath)
@@ -355,23 +404,70 @@ export class DesktopLauncherServer {
 
       if (method === "POST" && path === "/api/shell/quick-proxy") {
         const cur = this.store.getSettings();
-        if (!cur.proxy.enabled && !cur.proxy.upstreamUrl.trim()) {
-          this.shell.requestLibraryViewJump("settings");
-          return this.json({ enabled: false, needConfig: true });
-        }
         const nextEnabled = !cur.proxy.enabled;
+        let nextUpstream = cur.proxy.upstreamUrl.trim();
+        let autoDetectedLabel: string | undefined;
+
+        if (nextEnabled) {
+          const detected = await this.detectLocalProxies();
+          if (!nextUpstream) {
+            if (detected.length === 0) {
+              this.shell.requestLibraryViewJump("settings");
+              return this.json({ enabled: false, needConfig: true });
+            }
+            nextUpstream = detected[0]!.url;
+            autoDetectedLabel = detected[0]!.label;
+          } else if (detected.length > 0 && !detected.some((d) => d.url === nextUpstream)) {
+            if (nextUpstream === "http://127.0.0.1:7890") {
+              nextUpstream = detected[0]!.url;
+              autoDetectedLabel = detected[0]!.label;
+            }
+          }
+        }
+
         const updated = this.store.saveSettings({
-          proxy: { ...cur.proxy, enabled: nextEnabled },
+          proxy: { ...cur.proxy, enabled: nextEnabled, upstreamUrl: nextUpstream },
         });
         await this.syncProxyLifecycle(updated);
-        return this.json({ enabled: nextEnabled, proxy: this.proxy.getStats() });
+        return this.json({
+          enabled: nextEnabled,
+          upstreamUrl: nextUpstream,
+          autoDetectedLabel,
+          proxy: this.proxy.getStats(),
+        });
       }
 
       if (method === "POST" && path === "/api/shell/theme") {
         const body = (await req.json()) as { theme?: string };
         const theme = body.theme === "light" ? "light" : "dark";
+        this.store.saveSettings({ theme });
         this.shell.setTheme(theme);
         return this.json({ theme });
+      }
+
+      if (method === "GET" && path === "/api/update-check") {
+        const currentVersion = "v1.0.0";
+        const res = await fetch(
+          "https://api.github.com/repos/YoisakiKnd/DMMGameBrowser/releases/latest",
+          {
+            headers: {
+              Accept: "application/vnd.github+json",
+              "User-Agent": "DMMGameBrowser/1.0.0",
+            },
+          }
+        );
+        if (!res.ok) {
+          return this.json({ currentVersion, latestVersion: currentVersion, hasUpdate: false });
+        }
+        const data = (await res.json()) as { tag_name?: string; html_url?: string };
+        const latestVersion = data.tag_name ?? currentVersion;
+        return this.json({
+          currentVersion,
+          latestVersion,
+          hasUpdate: latestVersion !== currentVersion,
+          releaseUrl:
+            data.html_url ?? "https://github.com/YoisakiKnd/DMMGameBrowser/releases",
+        });
       }
 
       if (method === "GET" && path === "/api/state") {
@@ -580,33 +676,7 @@ export class DesktopLauncherServer {
       }
 
       if (method === "GET" && path === "/api/proxy/detect") {
-        const candidates = [
-          { port: 7897, scheme: "http", label: "Clash Verge / Mihomo" },
-          { port: 7890, scheme: "http", label: "Clash / Mihomo" },
-          { port: 7891, scheme: "socks5", label: "Clash SOCKS5" },
-          { port: 10809, scheme: "http", label: "v2rayN HTTP" },
-          { port: 10808, scheme: "socks5", label: "v2rayN SOCKS5" },
-          { port: 20171, scheme: "http", label: "v2rayA / Sing-box" },
-          { port: 6152, scheme: "http", label: "Surge HTTP" },
-          { port: 8889, scheme: "http", label: "本地 HTTP 代理" },
-          { port: 1080, scheme: "socks5", label: "本地 SOCKS5 代理" },
-        ];
-        const probe = (c: (typeof candidates)[number]) =>
-          new Promise<{ url: string; label: string; port: number } | null>((resolveProbe) => {
-            const sock = net.createConnection({ host: "127.0.0.1", port: c.port });
-            const done = (ok: boolean) => {
-              sock.removeAllListeners();
-              sock.destroy();
-              resolveProbe(ok ? { url: `${c.scheme}://127.0.0.1:${c.port}`, label: c.label, port: c.port } : null);
-            };
-            sock.setTimeout(220);
-            sock.once("connect", () => done(true));
-            sock.once("timeout", () => done(false));
-            sock.once("error", () => done(false));
-          });
-        const detected = (await Promise.all(candidates.map(probe))).filter(
-          (x): x is NonNullable<typeof x> => x !== null
-        );
+        const detected = await this.detectLocalProxies();
         return this.json({ detected });
       }
 

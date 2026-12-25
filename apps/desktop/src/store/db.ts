@@ -39,6 +39,7 @@ export interface DesktopSettings {
   profilesRootDir: string;
   /** Directory where lossless game PNG screenshots (Cmd/Ctrl+Shift+S) are saved */
   screenshotsDir: string;
+  theme?: "dark" | "light";
   stripShellByDefault: boolean;
   lowMemoryByDefault: boolean;
   proxy: SplitProxySettings;
@@ -52,6 +53,7 @@ export function createDefaultSettings(): DesktopSettings {
     // to another drive/PC works seamlessly with zero C:\ drive writes.
     profilesRootDir: "./profiles",
     screenshotsDir: "./screenshots",
+    theme: "dark",
     stripShellByDefault: true,
     lowMemoryByDefault: true,
     proxy: {

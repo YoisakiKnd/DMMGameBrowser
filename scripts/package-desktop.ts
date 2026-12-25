@@ -52,50 +52,81 @@ function sha256File(filePath: string): string {
 function buildQuickStartReadme(version: string, plat: string): string {
   const launchHint =
     process.platform === "darwin"
-      ? `双击「启动 DMMGameBrowser.command」（首次打开若遇系统安全提示，右键 -> 打开），或在终端运行：\n  ./dgb-launcher`
+      ? `直接双击「DMMGameBrowser.app」（首次打开若遇系统安全提示，右键 -> 打开），或在终端运行：\n  ./dgb-launcher`
       : process.platform === "win32"
-        ? `直接双击「DMMGameBrowserLauncher.exe」即可启动（会自动弹出 WinUI 3 游戏库控制台）。`
+        ? `直接双击「DMMGameBrowserLauncher.exe」即可启动（无黑框，直接弹出 Arc 单侧栏多标签主窗口）。`
         : `在终端运行：\n  ./dgb-launcher`;
 
-  return `DMMGameBrowser ${version} (${plat}) — 预发布自包含绿色版
+  return `DMMGameBrowser ${version} (${plat}) — 自包含绿色正式版
 ================================================================
 
 本压缩包已内置完整运行环境（无需安装 Bun、Node.js 或 Chrome）：
-- 单文件 WinUI 3 游戏库与分流代理启动器（空载内存约 ~12 MB）
+- 单文件桌面启动器（Arc 风格单侧栏多标签统一壳体）
 - C++20 共享核心（广告拦截、Cookie 白名单、隔离目录安全清理）
-- 独立打包的 CEF Alloy 浏览器内核（位于 runtime/ 目录）
+- 独立打包的 CEF 158 Alloy 内核（内置 H.264 / AAC / HEVC 商业解码器）
 
 【如何启动】
 ${launchHint}
 
-【游戏窗口快捷键】
-- 自由拖动窗口边框 / 最大化 : 自动按游戏原画比例完整缩放，不再裁切画面
-- F11 / Alt + Enter    : 切换无边框全屏（纯游戏画面铺满整块屏幕）
-- Cmd/Ctrl + Shift + E : 一键抓取游戏源直开（直接切到最内层游戏源画面，Alt+Left 返回）
-- Cmd/Ctrl + 1         : 一键贴合游戏原生 1:1 窗口尺寸（如舰队 Collection 1200×720）
-- Cmd/Ctrl + 2         : 切换「等比完整 (Fit)」/「铺满无黑边 (Fill)」模式
+【常用快捷键】
+- Cmd/Ctrl + B         : 折叠 / 展开左侧栏
+- Cmd/Ctrl + W         : 关闭当前游戏标签并立刻释放渲染进程内存
+- Cmd/Ctrl + [ / ]     : 切换已打开标签
+- F11 / Alt + Enter    : 无边框纯游戏全屏
+- Cmd/Ctrl + Shift + E : 抓取最内层游戏源直开（Alt+Left 返回）
+- Cmd/Ctrl + 1         : 1:1 贴合游戏原生分辨率
+- Cmd/Ctrl + 2         : 切换「等比完整 (Fit)」/「铺满无黑边 (Fill)」
 - Cmd/Ctrl + M         : 一键静音 / 取消静音
 - Cmd/Ctrl + Shift + T : 窗口置顶开关
-- Cmd/Ctrl + Shift + H : 老板键（立即隐藏窗口并静音）
-- Cmd/Ctrl + Shift + S : 无损 PNG 游戏画面截图
-- Cmd/Ctrl + Shift + D : 切换纯净脱壳模式 / 完整 DMM 网页（氪金或看公告时用）
+- Cmd/Ctrl + Shift + H : 老板键（全静音最小化）
+- Cmd/Ctrl + Shift + S : 无损 PNG 截图
+- Cmd/Ctrl + Shift + D : 切换纯净脱壳 / 完整 DMM 网页
 - F5 / Cmd/Ctrl + R    : 刷新游戏
+- F12                  : 打开开发者工具
 
-【独立桌面窗口】
-- 启动后直接以独立的原生 CEF Alloy 窗口打开 WinUI 3 游戏库（不借用日常浏览器，Windows 版无 CMD 黑框），
-  关闭主窗口时整个软件干净退出，不留后台残留。
+【便携模式与包管理器安装】
+- 解压到任意可写目录（如 D 盘、移动硬盘），所有数据默认保存在本目录 data/ 下，零 C 盘写入。
+- Windows Scoop：
+    scoop bucket add dmmgamebrowser https://github.com/YoisakiKnd/DMMGameBrowser
+    scoop install dmmgamebrowser/dmmgamebrowser
+- macOS Homebrew：
+    brew tap YoisakiKnd/dmmgamebrowser https://github.com/YoisakiKnd/DMMGameBrowser
+    brew install --cask dmmgamebrowser
+`;
+}
 
-【默认便携模式（零 C 盘写入，整个文件夹可随意移动）】
-- 只要解压到普通可写目录（如 D 盘、E 盘、移动硬盘），所有配置、游戏 IndexedDB 素材、截图与同步包
-  默认全部保存在本目录的 data/ 文件夹下，1 个字节都不写 C 盘！
-- 默认采用相对路径（./profiles、./screenshots），整个文件夹随便挪到别的盘或别的电脑都能直接接着玩。
-- 也支持在左侧「设置 → 资源存储与便携隔离」里填入新路径并点击「迁移现有数据」一键搬家。
-
-【分流代理与多端加密同步】
-- 在左侧「设置」可开启内置 DMM/FANZA 域名分流代理（支持 http:// 与 socks5:// 上游日区代理）。
-- 在左侧「同步与 Cookie」可使用 PBKDF2 + AES-256-GCM 端到端加密同步配置与 HttpOnly 登录态，
-  支持 WebDAV（坚果云/Alist/Nextcloud）或本地云盘文件（iCloud Drive/OneDrive/Syncthing），
-  也支持直接粘贴 Chrome 扩展（Cookie-Editor）导出的 JSON 一键导入。
+function buildMacLauncherInfoPlist(version: string): string {
+  const cleanVer = version.replace(/^v/, "");
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>zh_CN</string>
+  <key>CFBundleDisplayName</key>
+  <string>DMMGameBrowser</string>
+  <key>CFBundleExecutable</key>
+  <string>dgb-launcher</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
+  <key>CFBundleIdentifier</key>
+  <string>com.dgb.DMMGameBrowser.launcher</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <key>CFBundleName</key>
+  <string>DMMGameBrowser</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>${cleanVer}</string>
+  <key>CFBundleVersion</key>
+  <string>${cleanVer}</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>13.0</string>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+</dict>
+</plist>
 `;
 }
 
@@ -113,26 +144,9 @@ function main() {
   console.log(`[package] Building standalone bundle: ${bundleName}`);
 
   rmSync(stageDir, { recursive: true, force: true });
-  mkdirSync(runtimeDir, { recursive: true });
+  mkdirSync(stageDir, { recursive: true });
 
-  // 1. Compile standalone launcher binary with embedded WinUI 3 HTML (zero Bun runtime needed by user)
-  const launcherExeName =
-    process.platform === "win32" ? "DMMGameBrowserLauncher.exe" : "dgb-launcher";
-  const launcherOut = join(stageDir, launcherExeName);
-  console.log(`[package] Compiling standalone launcher -> ${launcherExeName}`);
-  const compileArgs = [
-    "build",
-    "--compile",
-    "--minify",
-  ];
-  if (process.platform === "win32") {
-    // Hide the black CMD console window on Windows so double-clicking opens only the native WinUI 3 window.
-    compileArgs.push("--windows-hide-console");
-  }
-  compileArgs.push(join(ROOT, "apps/desktop/src/ui-entry.ts"), "--outfile", launcherOut);
-  runChecked("bun", compileArgs);
-
-  // 2. Copy C++20 shared core library next to the launcher
+  // Locate C++20 shared core library
   const coreLibSrc =
     process.platform === "darwin"
       ? findFirstExisting(
@@ -159,31 +173,88 @@ function main() {
       : process.platform === "win32"
         ? "dgb_core.dll"
         : "libdgb_core.so";
-  copyFileSync(coreLibSrc, join(stageDir, coreLibName));
-  console.log(`[package] Copied C++20 core -> ${coreLibName}`);
 
-  // 3. Copy compiled CEF Alloy browser kernel into runtime/
   if (process.platform === "darwin") {
-    const appSrc = findFirstExisting(
+    // Build a true self-contained macOS DMMGameBrowser.app (ideal for Homebrew Cask & Dock!)
+    // Structure:
+    //   DMMGameBrowser.app/
+    //     Contents/Info.plist
+    //     Contents/MacOS/dgb-launcher
+    //     Contents/Frameworks/libdgb_core.dylib
+    //     Contents/Resources/AppIcon.icns
+    //     Contents/Resources/runtime/DMMGameBrowser.app
+    const launcherApp = join(stageDir, "DMMGameBrowser.app");
+    const appContents = join(launcherApp, "Contents");
+    const appMacOS = join(appContents, "MacOS");
+    const appFrameworks = join(appContents, "Frameworks");
+    const appResources = join(appContents, "Resources");
+    const appRuntime = join(appResources, "runtime");
+    mkdirSync(appMacOS, { recursive: true });
+    mkdirSync(appFrameworks, { recursive: true });
+    mkdirSync(appRuntime, { recursive: true });
+
+    const launcherOut = join(appMacOS, "dgb-launcher");
+    console.log(`[package] Compiling macOS .app launcher -> DMMGameBrowser.app`);
+    runChecked("bun", [
+      "build",
+      "--compile",
+      "--minify",
+      join(ROOT, "apps/desktop/src/ui-entry.ts"),
+      "--outfile",
+      launcherOut,
+    ]);
+
+    copyFileSync(coreLibSrc, join(appFrameworks, coreLibName));
+    const icnsSrc = join(ROOT, "packages/cef-engine/resources/mac/AppIcon.icns");
+    if (existsSync(icnsSrc)) {
+      copyFileSync(icnsSrc, join(appResources, "AppIcon.icns"));
+    }
+    writeFileSync(join(appContents, "Info.plist"), buildMacLauncherInfoPlist(version), "utf8");
+
+    const cefAppSrc = findFirstExisting(
       [
         join(ROOT, "build/packages/cef-engine/DMMGameBrowser.app"),
         join(ROOT, "build/packages/cef-engine/Release/DMMGameBrowser.app"),
       ],
       "DMMGameBrowser.app"
     );
-    const appDst = join(runtimeDir, "DMMGameBrowser.app");
-    // Preserve all macOS framework symlinks with `cp -a`
-    runChecked("cp", ["-a", appSrc, appDst]);
+    runChecked("cp", ["-a", cefAppSrc, join(appRuntime, "DMMGameBrowser.app")]);
 
-    // Add double-click launcher helper for normal macOS users
-    const cmdFile = join(stageDir, "启动 DMMGameBrowser.command");
+    // Convenience CLI wrapper next to the .app bundle
+    const cliShim = join(stageDir, "dgb-launcher");
     writeFileSync(
-      cmdFile,
-      `#!/bin/zsh\ncd "$(dirname "$0")"\nexec ./dgb-launcher\n`,
+      cliShim,
+      `#!/bin/zsh\nDIR="$(cd "$(dirname "$0")" && pwd)"\nexec "$DIR/DMMGameBrowser.app/Contents/MacOS/dgb-launcher" "$@"\n`,
       "utf8"
     );
-    chmodSync(cmdFile, 0o755);
+    chmodSync(cliShim, 0o755);
+    console.log(`[package] Packaged macOS DMMGameBrowser.app (with AppIcon.icns & CEF 158 runtime)`);
   } else {
+    mkdirSync(runtimeDir, { recursive: true });
+
+    // 1. Compile standalone launcher binary with embedded HTML & custom Windows .ico
+    const launcherExeName =
+      process.platform === "win32" ? "DMMGameBrowserLauncher.exe" : "dgb-launcher";
+    const launcherOut = join(stageDir, launcherExeName);
+    console.log(`[package] Compiling standalone launcher -> ${launcherExeName}`);
+    const compileArgs = ["build", "--compile", "--minify"];
+    if (process.platform === "win32") {
+      compileArgs.push("--windows-hide-console");
+      const winIco = join(ROOT, "packages/cef-engine/resources/win/app.ico");
+      if (existsSync(winIco)) {
+        compileArgs.push(`--windows-icon=${winIco}`);
+      }
+      compileArgs.push("--windows-title=DMMGameBrowser");
+      compileArgs.push("--windows-description=Low-memory DMM/FANZA Game Browser");
+    }
+    compileArgs.push(join(ROOT, "apps/desktop/src/ui-entry.ts"), "--outfile", launcherOut);
+    runChecked("bun", compileArgs);
+
+    // 2. Copy C++20 shared core library next to the launcher
+    copyFileSync(coreLibSrc, join(stageDir, coreLibName));
+    console.log(`[package] Copied C++20 core -> ${coreLibName}`);
+
+    // 3. Copy compiled CEF Alloy browser kernel into runtime/
     const cefOutDir = findFirstExisting(
       [
         join(ROOT, "build/packages/cef-engine/Release"),
@@ -193,11 +264,20 @@ function main() {
     );
     if (process.platform === "linux") {
       runChecked("cp", ["-a", `${cefOutDir}/.`, runtimeDir]);
+      const iconPng = join(ROOT, "assets/icon.png");
+      if (existsSync(iconPng)) {
+        copyFileSync(iconPng, join(stageDir, "icon.png"));
+      }
+      writeFileSync(
+        join(stageDir, "DMMGameBrowser.desktop"),
+        `[Desktop Entry]\nType=Application\nName=DMMGameBrowser\nComment=Low-memory DMM & FANZA Game Browser\nExec=./dgb-launcher\nIcon=./icon.png\nCategories=Game;\nTerminal=false\n`,
+        "utf8"
+      );
     } else {
       cpSync(cefOutDir, runtimeDir, { recursive: true, force: true });
     }
+    console.log(`[package] Embedded CEF Alloy runtime -> runtime/`);
   }
-  console.log(`[package] Embedded CEF Alloy runtime -> runtime/`);
 
   // 4. Write user quick-start guide
   writeFileSync(

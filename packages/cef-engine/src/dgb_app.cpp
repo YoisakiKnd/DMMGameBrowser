@@ -109,6 +109,10 @@ void DgbApp::OnBeforeCommandLineProcessing(
   command_line->AppendSwitch("no-first-run");
   command_line->AppendSwitch("no-default-browser-check");
   command_line->AppendSwitch("disable-default-apps");
+  command_line->AppendSwitch("disable-breakpad");
+  command_line->AppendSwitch("disable-crash-reporter");
+  command_line->AppendSwitch("no-pings");
+  command_line->AppendSwitch("disable-ipc-flooding-protection");
   command_line->AppendSwitch("ignore-gpu-blocklist");
   command_line->AppendSwitch("enable-webgl");
   command_line->AppendSwitch("enable-gpu-rasterization");

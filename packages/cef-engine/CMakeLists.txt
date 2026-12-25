@@ -78,6 +78,10 @@ if(OS_MAC)
     TARGET ${CEF_TARGET}
     POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory "${CEF_APP}/Contents/Frameworks"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${CEF_APP}/Contents/Resources"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      "${CMAKE_CURRENT_SOURCE_DIR}/resources/mac/AppIcon.icns"
+      "${CEF_APP}/Contents/Resources/AppIcon.icns"
     COMMAND ${CMAKE_COMMAND} -E rm -rf "${CEF_FRAMEWORK_DST}"
     COMMAND cp -a "${CEF_FRAMEWORK_SRC}" "${CEF_FRAMEWORK_DST}"
     VERBATIM
@@ -135,6 +139,7 @@ if(OS_WINDOWS)
     ${DGB_CEF_COMMON_SOURCES}
     src/window_ops_win_linux.cpp
     src/main_win.cpp
+    resources/win/DMMGameBrowser.rc
   )
   SET_EXECUTABLE_TARGET_PROPERTIES(${CEF_TARGET})
   add_dependencies(${CEF_TARGET} libcef_dll_wrapper dgb_core_static)

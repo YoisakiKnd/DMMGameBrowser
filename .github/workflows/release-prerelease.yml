@@ -187,9 +187,21 @@ jobs:
           - `F11` / `Alt + Enter`：无边框纯游戏全屏 · `Cmd/Ctrl + Shift + D`：切换纯净脱壳 / 完整网页 · `Cmd/Ctrl + Shift + E`：抓取游戏源直开
           - `Cmd/Ctrl + 1`：1:1 原生尺寸贴合 · `Cmd/Ctrl + 2`：等比完整 / 铺满 · `Cmd/Ctrl + M`：静音 · `Cmd/Ctrl + Shift + H`：老板键 · `Cmd/Ctrl + Shift + S`：无损 PNG 截图 · `F12`：打开开发者工具
 
-          ### 平台说明
+          ### 包管理器一键安装（推荐）
+          - **Windows (Scoop)**（自动持久化 `data/`，升级不丢任何存档与 Cookie）：
+            ```powershell
+            scoop bucket add dmmgamebrowser https://github.com/YoisakiKnd/DMMGameBrowser
+            scoop install dmmgamebrowser/dmmgamebrowser
+            ```
+          - **macOS Apple Silicon (Homebrew Cask)**（自动安装原生 `DMMGameBrowser.app` 到 `/Applications`）：
+            ```bash
+            brew tap YoisakiKnd/dmmgamebrowser https://github.com/YoisakiKnd/DMMGameBrowser
+            brew install --cask --no-quarantine dmmgamebrowser
+            ```
+
+          ### 手动绿色版说明
           - **Windows (x64)**：解压到任意可写目录（如 D 盘），双击 `DMMGameBrowserLauncher.exe` 即可（便携模式零 C 盘写入，所有数据默认保存在 `./data/`）。
-          - **macOS (Apple Silicon)**：解压后双击 `启动 DMMGameBrowser.command`（未公证签名，首次请右键 -> 打开）。
+          - **macOS (Apple Silicon)**：解压后直接双击 `DMMGameBrowser.app`（未公证签名，首次可右键 -> 打开，或执行 `xattr -dr com.apple.quarantine DMMGameBrowser.app`）。
           - **Linux (x64)**：解压后终端运行 `./dgb-launcher`。
           EOF
           sed -i "s/__TAG__/${TAG}/g" release-notes.md
@@ -206,4 +218,55 @@ jobs:
               $EXTRA_FLAGS \
               --title "DMMGameBrowser $TAG" \
               --notes-file release-notes.md
+          fi
+
+      - name: Auto-update Scoop bucket & Homebrew Cask manifests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ needs.meta.outputs.tag }}"
+          VER="${TAG#v}"
+          WIN_SHA=$(grep "windows-x64.zip" release-assets/SHA256SUMS.txt | awk '{print $1}' | head -n 1 || true)
+          MAC_SHA=$(grep "macos-arm64.tar.gz" release-assets/SHA256SUMS.txt | awk '{print $1}' | head -n 1 || true)
+          echo "Updating manifests for v${VER} (win=${WIN_SHA}, mac=${MAC_SHA})"
+
+          git fetch origin main
+          git checkout main
+          git pull --ff-only origin main
+
+          if [ -n "$WIN_SHA" ] && [ -f bucket/dmmgamebrowser.json ]; then
+            python3 - "$VER" "$WIN_SHA" <<'PY'
+          import json, sys
+          ver, sha = sys.argv[1], sys.argv[2]
+          with open("bucket/dmmgamebrowser.json", "r", encoding="utf-8") as f:
+              data = json.load(f)
+          data["version"] = ver
+          data["architecture"]["64bit"]["url"] = f"https://github.com/YoisakiKnd/DMMGameBrowser/releases/download/v{ver}/DMMGameBrowser-v{ver}-windows-x64.zip"
+          data["architecture"]["64bit"]["hash"] = sha
+          data["architecture"]["64bit"]["extract_dir"] = f"DMMGameBrowser-v{ver}-windows-x64"
+          with open("bucket/dmmgamebrowser.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+          PY
+          fi
+
+          if [ -n "$MAC_SHA" ] && [ -f Casks/dmmgamebrowser.rb ]; then
+            python3 - "$VER" "$MAC_SHA" <<'PY'
+          import re, sys
+          ver, sha = sys.argv[1], sys.argv[2]
+          with open("Casks/dmmgamebrowser.rb", "r", encoding="utf-8") as f:
+              txt = f.read()
+          txt = re.sub(r'version\s+"[^"]+"', f'version "{ver}"', txt, count=1)
+          txt = re.sub(r'sha256\s+(?:"[^"]+"|:no_check)', f'sha256 "{sha}"', txt, count=1)
+          with open("Casks/dmmgamebrowser.rb", "w", encoding="utf-8") as f:
+              f.write(txt)
+          PY
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bucket/dmmgamebrowser.json Casks/dmmgamebrowser.rb
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): update Scoop & Homebrew manifests for v${VER} [skip ci]"
+            git push origin main
           fi

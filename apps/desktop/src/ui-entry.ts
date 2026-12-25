@@ -38,10 +38,32 @@ function resolveDefaultDataRoot(
   // Standalone builds default to PORTABLE MODE (<app-dir>/data) whenever writable:
   // zero bytes written to C:\Users\...\AppData, and moving the folder to another
   // drive or USB stick preserves all games, caches, and cookies seamlessly.
+  // Exception: macOS .app installed into /Applications (e.g. via Homebrew Cask)
+  // uses ~/Library/Application Support/DMMGameBrowser so `brew upgrade` keeps all data!
   const execDir = dirname(process.execPath);
-  const portableDir = resolve(execDir, "data");
-  if (isDirectoryWritable(portableDir)) {
-    return { dataRoot: portableDir, portableMode: true };
+  const insideMacApp =
+    process.platform === "darwin" &&
+    execDir.endsWith(".app/Contents/MacOS");
+  if (insideMacApp) {
+    const appBundleDir = resolve(execDir, "../..");
+    const inSystemApplications =
+      appBundleDir.startsWith("/Applications/") ||
+      appBundleDir.startsWith(resolve(homedir(), "Applications") + "/");
+    if (inSystemApplications) {
+      return {
+        dataRoot: resolve(homedir(), "Library/Application Support/DMMGameBrowser"),
+        portableMode: false,
+      };
+    }
+    const besideAppData = resolve(dirname(appBundleDir), "data");
+    if (isDirectoryWritable(besideAppData)) {
+      return { dataRoot: besideAppData, portableMode: true };
+    }
+  } else {
+    const portableDir = resolve(execDir, "data");
+    if (isDirectoryWritable(portableDir)) {
+      return { dataRoot: portableDir, portableMode: true };
+    }
   }
 
   // Fallback only if installed into a read-only location (e.g. Program Files / read-only DMG)
