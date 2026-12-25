@@ -16,6 +16,11 @@ on:
         required: true
         default: true
         type: boolean
+      promote_run_id:
+        description: "Optional existing workflow run ID to promote artifacts directly to Release without rebuilding"
+        required: false
+        default: ""
+        type: string
       custom_cef_url_macos:
         description: "Optional custom trimmed CEF URL for macOS arm64 (leave empty for official Minimal CEF)"
         required: false
@@ -34,6 +39,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   meta:
@@ -57,11 +63,12 @@ jobs:
 
   package:
     needs: meta
+    if: inputs.promote_run_id == ''
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14
+          - os: macos-15
             name: macos-arm64
           - os: windows-latest
             name: windows-x64
@@ -131,14 +138,23 @@ jobs:
 
   publish:
     needs: [meta, package]
-    if: always() && (needs.package.result == 'success' || needs.package.result == 'failure')
+    if: always() && needs.meta.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
+        if: inputs.promote_run_id == ''
         with:
           path: release-assets
           merge-multiple: true
+      - name: Download artifacts from existing run (fast promote)
+        if: inputs.promote_run_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release-assets _promoted
+          gh run download "${{ inputs.promote_run_id }}" -D _promoted
+          find _promoted -type f -exec mv {} release-assets/ \;
       - name: Verify at least one platform archive exists
         run: |
           ls -lh release-assets
