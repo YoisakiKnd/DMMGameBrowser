@@ -78,7 +78,12 @@ export function createDefaultSettings(): DesktopSettings {
   };
 }
 
-const SEED_GAMES: Omit<GameEntry, "updatedAt">[] = [
+export interface BuiltinGamePreset extends Omit<GameEntry, "updatedAt"> {
+  category: string;
+  featured?: boolean;
+}
+
+export const BUILTIN_GAME_PRESETS: BuiltinGamePreset[] = [
   {
     id: "dmm-games-portal",
     title: "DMM GAMES 入口",
@@ -87,6 +92,8 @@ const SEED_GAMES: Omit<GameEntry, "updatedAt">[] = [
     viewport: { width: 1280, height: 760 },
     profileId: "dmm-shared",
     mutedByDefault: false,
+    category: "官方大厅",
+    featured: true,
   },
   {
     id: "fanza-games-portal",
@@ -96,8 +103,149 @@ const SEED_GAMES: Omit<GameEntry, "updatedAt">[] = [
     viewport: { width: 1280, height: 760 },
     profileId: "fanza-shared",
     mutedByDefault: false,
+    category: "官方大厅",
+    featured: true,
+  },
+  {
+    id: "kancolle",
+    title: "舰队 Collection（艦これ）",
+    platform: "dmm",
+    playUrl: "https://play.games.dmm.com/game/kancolle",
+    viewport: { width: 1200, height: 720 },
+    profileId: "dmm-shared",
+    mutedByDefault: false,
+    category: "养成 / 策略",
+    featured: true,
+  },
+  {
+    id: "twinklestarknights",
+    title: "闪耀星骑士（ティンクルスターナイツ）",
+    platform: "dmm",
+    playUrl: "https://play.games.dmm.com/game/twinklestarknights",
+    viewport: { width: 1280, height: 720 },
+    profileId: "dmm-shared",
+    mutedByDefault: false,
+    category: "回合制 RPG",
+    featured: true,
+  },
+  {
+    id: "twinklestarknights-x",
+    title: "闪耀星骑士 X（FANZA R18）",
+    platform: "fanza",
+    playUrl: "https://play.games.dmm.co.jp/game/twinklestarknightsx",
+    viewport: { width: 1280, height: 720 },
+    profileId: "fanza-shared",
+    mutedByDefault: false,
+    category: "回合制 RPG",
+    featured: true,
+  },
+  {
+    id: "aigis",
+    title: "千年战争 Aigis（千年戦争アイギス）",
+    platform: "dmm",
+    playUrl: "https://play.games.dmm.com/game/aigis",
+    viewport: { width: 1280, height: 720 },
+    profileId: "dmm-shared",
+    mutedByDefault: false,
+    category: "塔防 RPG",
+    featured: true,
+  },
+  {
+    id: "flower-knight-girl",
+    title: "花骑士（FLOWER KNIGHT GIRL）",
+    platform: "dmm",
+    playUrl: "https://play.games.dmm.com/game/flower",
+    viewport: { width: 1136, height: 640 },
+    profileId: "dmm-shared",
+    mutedByDefault: false,
+    category: "美少女 RPG",
+    featured: true,
+  },
+  {
+    id: "tohken",
+    title: "刀剑乱舞 ONLINE（刀剣乱舞）",
+    platform: "dmm",
+    playUrl: "https://play.games.dmm.com/game/tohken",
+    viewport: { width: 1136, height: 640 },
+    profileId: "dmm-shared",
+    mutedByDefault: false,
+    category: "育成模拟",
+  },
+  {
+    id: "oshirore",
+    title: "御城 Project:RE（城プロ:RE）",
+    platform: "dmm",
+    playUrl: "https://play.games.dmm.com/game/oshirore",
+    viewport: { width: 1275, height: 720 },
+    profileId: "dmm-shared",
+    mutedByDefault: false,
+    category: "塔防 RPG",
+  },
+  {
+    id: "misttrain",
+    title: "迷雾列车少女（ミストトレインガールズ）",
+    platform: "dmm",
+    playUrl: "https://play.games.dmm.com/game/misttrain",
+    viewport: { width: 1280, height: 720 },
+    profileId: "dmm-shared",
+    mutedByDefault: false,
+    category: "指令 RPG",
+  },
+  {
+    id: "kamihime",
+    title: "神姬 PROJECT（神姫PROJECT）",
+    platform: "dmm",
+    playUrl: "https://play.games.dmm.com/game/kamihime",
+    viewport: { width: 1280, height: 720 },
+    profileId: "dmm-shared",
+    mutedByDefault: false,
+    category: "回合制 RPG",
+  },
+  {
+    id: "aigis-r",
+    title: "千年战争 Aigis R（FANZA R18）",
+    platform: "fanza",
+    playUrl: "https://play.games.dmm.co.jp/game/aigis",
+    viewport: { width: 1280, height: 720 },
+    profileId: "fanza-shared",
+    mutedByDefault: false,
+    category: "塔防 RPG",
+  },
+  {
+    id: "flower-x",
+    title: "花骑士 X（FANZA R18）",
+    platform: "fanza",
+    playUrl: "https://play.games.dmm.co.jp/game/flower-x",
+    viewport: { width: 1136, height: 640 },
+    profileId: "fanza-shared",
+    mutedByDefault: false,
+    category: "美少女 RPG",
+  },
+  {
+    id: "misttrain-x",
+    title: "迷雾列车少女 X（FANZA R18）",
+    platform: "fanza",
+    playUrl: "https://play.games.dmm.co.jp/game/misttrainx",
+    viewport: { width: 1280, height: 720 },
+    profileId: "fanza-shared",
+    mutedByDefault: false,
+    category: "指令 RPG",
+  },
+  {
+    id: "kamihime-r",
+    title: "神姬 PROJECT R（FANZA R18）",
+    platform: "fanza",
+    playUrl: "https://play.games.dmm.co.jp/game/kamihimex",
+    viewport: { width: 1280, height: 720 },
+    profileId: "fanza-shared",
+    mutedByDefault: false,
+    category: "回合制 RPG",
   },
 ];
+
+const SEED_GAMES: Omit<GameEntry, "updatedAt">[] = BUILTIN_GAME_PRESETS.filter(
+  (g) => g.featured
+);
 
 interface GameRow {
   id: string;

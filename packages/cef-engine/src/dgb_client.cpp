@@ -795,6 +795,19 @@ bool DgbClient::OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
     return true;
   }
 
+  // Cmd/Ctrl + Shift + E: Extract innermost game source iframe URL and open it directly full-window
+  if (primary && shift && vk == 'E') {
+    extract_and_open_game_source(browser);
+    return true;
+  }
+
+  // Alt + Left: Navigate back (useful to return to DMM wrapper after Ctrl+Shift+E)
+  if (alt && !primary && !shift && vk == 0x25 && browser->CanGoBack()) {
+    browser->GoBack();
+    show_osd_toast(browser, "Navigated Back");
+    return true;
+  }
+
   return false;
 }
 
@@ -877,6 +890,48 @@ void DgbClient::broadcast_js(CefRefPtr<CefBrowser> browser,
       frame->ExecuteJavaScript(script, "", 0);
     }
   }
+}
+
+void DgbClient::extract_and_open_game_source(CefRefPtr<CefBrowser> browser) {
+  if (!browser) return;
+  auto main_frame = browser->GetMainFrame();
+  if (!main_frame) return;
+
+  std::vector<CefString> frame_ids;
+  browser->GetFrameIdentifiers(frame_ids);
+
+  std::string best_inner_url;
+  std::string best_osapi_url;
+
+  for (const auto& id : frame_ids) {
+    auto frame = browser->GetFrameByIdentifier(id);
+    if (!frame || frame->IsMain()) continue;
+    const std::string url = frame->GetURL().ToString();
+    if (url.rfind("http://", 0) != 0 && url.rfind("https://", 0) != 0) continue;
+    if (ad_blocker_.should_block_url(url)) continue;
+
+    if (url.find("osapi.dmm.") != std::string::npos) {
+      if (best_osapi_url.empty()) best_osapi_url = url;
+    } else if (url.find("kcs2") != std::string::npos) {
+      // KanColle direct kcs2 frame is highest priority
+      best_inner_url = url;
+      break;
+    } else if (best_inner_url.empty()) {
+      // Any non-DMM game origin (e.g. cloudfront.net Unity WebGL / game CDN)
+      best_inner_url = url;
+    }
+  }
+
+  const std::string target = !best_inner_url.empty() ? best_inner_url : best_osapi_url;
+  if (target.empty()) {
+    show_osd_toast(browser, "No nested game source frame found on this page");
+    return;
+  }
+
+  std::fprintf(stdout, "[DGB-CEF] Extracting direct game source URL: %s\n", target.c_str());
+  std::fflush(stdout);
+  show_osd_toast(browser, "Opening Direct Game Source (Alt+Left to go back)");
+  main_frame->LoadURL(target);
 }
 
 void DgbClient::show_osd_toast(CefRefPtr<CefBrowser> browser,
@@ -994,9 +1049,20 @@ void DgbClient::OnLoadEnd(CefRefPtr<CefBrowser> /*browser*/,
     std::fflush(stdout);
 
     if (strip_shell_) {
-      frame->ExecuteJavaScript(kDmmOuterStripScript, url, 0);
+      const bool is_dmm_portal_host =
+          url.find("games.dmm.com") != std::string::npos ||
+          url.find("games.dmm.co.jp") != std::string::npos;
+      if (is_dmm_portal_host) {
+        frame->ExecuteJavaScript(kDmmOuterStripScript, url, 0);
+      } else if (url.rfind("http://", 0) == 0 || url.rfind("https://", 0) == 0) {
+        // Direct extracted game source (e.g. osapi / cloudfront / kcs2 opened at top-level)
+        frame->ExecuteJavaScript(kUniversalSubFrameGameScript, url, 0);
+      }
       if (!strip_shell_active_) {
         frame->ExecuteJavaScript("if (window.__DGB_SET_STRIP__) window.__DGB_SET_STRIP__(false);", url, 0);
+      }
+      if (fill_mode_) {
+        frame->ExecuteJavaScript("if (window.__DGB_SET_FIT_MODE__) window.__DGB_SET_FIT_MODE__('fill');", url, 0);
       }
     }
     return;

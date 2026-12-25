@@ -182,8 +182,9 @@ jobs:
           - **内置 DMM/FANZA 域名分流代理**：支持 `http://` 和 `socks5://` 日区上游代理，仅分流游戏相关域名，不修改系统全局代理。
           - **Cookie 导出注入 + 端到端加密多端同步**：通过 C++ `CefCookieManager` 读写 `HttpOnly` 登录态，支持 PBKDF2 + AES-256-GCM 同步到 WebDAV 或本地云盘目录，支持关窗自动推送同步与 Chrome Cookie-Editor JSON 导入。
           - **WebGL / Unity 完整硬件加速与回退**：内置 Windows 10/11 兼容清单（`compatibility.manifest` + Per-Monitor DPI v2）、自动启用 WebGL / GPU 光栅化与 SwiftShader 回退，修复《闪耀星骑士》等 Unity WebGL 游戏报错 `Your browser does not support WebGL`。
-          - **全游戏通用“仅游戏全屏”引擎**：三层全链路自动剥离 DMM 外壳、`osapi` 顶底栏以及游戏源内（如 `cloudfront.net`）的宣传横幅/Discord/FANZA 推荐栏与滚动条，直接把游戏 `<canvas>` 铺满整个窗口；支持 `F11` / `Alt+Enter` 无边框全屏、自由拖边缩放与最大化。
-          - **游戏窗口快捷键**：`F11 / Alt+Enter` 无边框全屏 · `Cmd/Ctrl+1` 1:1 原生尺寸贴合 · `Cmd/Ctrl+2` 切换等比完整/铺满 · `Cmd/Ctrl+M` 静音 · `+Shift+T` 置顶 · `+Shift+H` 老板键 · `+Shift+S` 无损 PNG 截图 · `+Shift+D` 跨层切换纯净游戏/完整网页 · `F5` 刷新。
+          - **内置热门 DMM / FANZA 游戏库**：预置舰队 Collection、闪耀星骑士（含 FANZA X 版）、千年战争 Aigis、花骑士、刀剑乱舞、御城 RE、迷雾列车少女、神姬 PROJECT 等 15 款热门入口，支持游戏库顶部「内置热门游戏」一键补全导入，同平台共享账号登录一次即可通玩。
+          - **全游戏通用“仅游戏全屏”+ 抓游戏源直开**：三层全链路自动剥离 DMM 外壳、`osapi` 顶底栏以及游戏源内（如 `cloudfront.net`）的宣传横幅/Discord/FANZA 推荐栏与滚动条，直接把游戏 `<canvas>` 铺满整个窗口；并支持 `Ctrl/Cmd+Shift+E` 一键抓取最内层游戏源直开与 `F11 / Alt+Enter` 无边框全屏。
+          - **游戏窗口快捷键**：`F11 / Alt+Enter` 无边框全屏 · `Cmd/Ctrl+Shift+E` 抓游戏源直开 · `Cmd/Ctrl+1` 1:1 原生尺寸贴合 · `Cmd/Ctrl+2` 切换等比完整/铺满 · `Cmd/Ctrl+M` 静音 · `+Shift+T` 置顶 · `+Shift+H` 老板键 · `+Shift+S` 无损 PNG 截图 · `+Shift+D` 跨层切换纯净游戏/完整网页 · `F5` 刷新。
 
           ### 平台说明
           - **macOS (Apple Silicon)**：解压后双击 `启动 DMMGameBrowser.command`（未公证签名，首次请右键 -> 打开）。

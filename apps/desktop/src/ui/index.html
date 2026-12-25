@@ -1072,6 +1072,10 @@
                   <svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7"/><polyline points="13.5 2.5 13.5 5.5 10.5 5.5"/></svg>
                   刷新
                 </button>
+                <button class="win-btn" id="btn-open-presets">
+                  <svg viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
+                  内置热门游戏
+                </button>
                 <button class="win-btn accent" id="btn-add-game">
                   <svg viewBox="0 0 16 16"><line x1="8" y1="3" x2="8" y2="13"/><line x1="3" y1="8" x2="13" y2="8"/></svg>
                   添加游戏
@@ -1120,7 +1124,7 @@
             <div class="section-heading">
               <span id="grid-caption">已收藏的游戏</span>
               <span style="font-size:12px;font-weight:400;color:var(--text-tertiary)">
-                快捷键：F11 / Alt+Enter 全屏 · Ctrl+1 贴合1:1 · Ctrl+2 适配/拉满 · Ctrl+M 静音 · +Shift+D 脱壳 · +Shift+T 置顶 · +Shift+H 老板键 · +Shift+S 截图
+                快捷键：F11 / Alt+Enter 全屏 · Ctrl+Shift+E 抓游戏源直开 · Ctrl+1 贴合1:1 · Ctrl+2 适配/拉满 · Ctrl+M 静音 · +Shift+D 脱壳 · +Shift+T 置顶 · +Shift+H 老板键 · +Shift+S 截图
               </span>
             </div>
             <div class="game-grid" id="game-grid"></div>
@@ -1529,6 +1533,23 @@
           <button type="button" class="win-btn" id="btn-cancel-game">取消</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- WinUI 3 ContentDialog: Built-in Popular DMM/FANZA Game Presets -->
+  <div class="dialog-backdrop" id="presets-modal">
+    <div class="content-dialog" style="max-width:680px">
+      <div class="dialog-body">
+        <h2 class="dialog-title">内置热门 DMM / FANZA 游戏库</h2>
+        <p class="page-subtitle" style="margin:-8px 0 14px">
+          点「添加」即可一键加入游戏库；同平台默认共享账号 Profile，登录一次即可通玩。
+        </p>
+        <div id="presets-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;max-height:380px;overflow:auto;padding-right:4px"></div>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="win-btn accent" id="btn-import-all-presets">一键导入全部未添加游戏</button>
+        <button type="button" class="win-btn" id="btn-close-presets">关闭</button>
+      </div>
     </div>
   </div>
 
@@ -2180,6 +2201,74 @@
         showToast(`已导出 ${res.count} 条 Cookie JSON`);
       } catch (err) {
         showToast("导出失败：" + err.message);
+      }
+    });
+
+    const presetsModal = document.getElementById("presets-modal");
+    const presetsListEl = document.getElementById("presets-list");
+
+    async function loadAndRenderPresets() {
+      const data = await api("/api/presets");
+      presetsListEl.innerHTML = "";
+      for (const p of data.presets || []) {
+        const card = document.createElement("div");
+        card.style.cssText =
+          "display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:6px;background:var(--card-bg);border:1px solid var(--card-border);";
+        card.innerHTML = `
+          <div style="min-width:0;flex:1">
+            <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(p.title)}</div>
+            <div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px">
+              <span class="tag ${p.platform}" style="font-size:10px;padding:1px 6px;margin-right:4px">${p.platform.toUpperCase()}</span>
+              ${escapeHtml(p.category)} · ${p.viewport?.width || 1280}×${p.viewport?.height || 720}
+            </div>
+          </div>
+          <button type="button" class="win-btn ${p.installed ? "" : "accent"}" style="height:28px;font-size:12px;padding:0 10px" ${p.installed ? "disabled" : ""} data-add-preset="${escapeHtml(p.id)}">
+            ${p.installed ? "已添加" : "+ 添加"}
+          </button>
+        `;
+        presetsListEl.appendChild(card);
+      }
+      presetsListEl.querySelectorAll("[data-add-preset]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.dataset.addPreset;
+          try {
+            const res = await api("/api/presets/import", {
+              method: "POST",
+              body: JSON.stringify({ ids: [id] }),
+            });
+            showToast(res.addedCount > 0 ? "已添加到游戏库" : "游戏已在库中");
+            await Promise.all([refreshState(false), loadAndRenderPresets()]);
+          } catch (err) {
+            showToast("添加失败：" + err.message);
+          }
+        });
+      });
+    }
+
+    document.getElementById("btn-open-presets").addEventListener("click", async () => {
+      presetsModal.classList.add("open");
+      try {
+        await loadAndRenderPresets();
+      } catch (err) {
+        showToast("加载内置游戏库失败：" + err.message);
+      }
+    });
+    document.getElementById("btn-close-presets").addEventListener("click", () => {
+      presetsModal.classList.remove("open");
+    });
+    presetsModal.addEventListener("click", (e) => {
+      if (e.target.id === "presets-modal") presetsModal.classList.remove("open");
+    });
+    document.getElementById("btn-import-all-presets").addEventListener("click", async () => {
+      try {
+        const res = await api("/api/presets/import", {
+          method: "POST",
+          body: JSON.stringify({}),
+        });
+        showToast(res.addedCount > 0 ? `成功导入 ${res.addedCount} 款热门游戏` : "所有内置游戏已在库中");
+        await Promise.all([refreshState(false), loadAndRenderPresets()]);
+      } catch (err) {
+        showToast("导入失败：" + err.message);
       }
     });
 

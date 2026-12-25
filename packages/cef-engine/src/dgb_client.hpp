@@ -117,6 +117,7 @@ class DgbClient : public CefClient,
   void trigger_screenshot(CefRefPtr<CefBrowser> browser);
   void show_osd_toast(CefRefPtr<CefBrowser> browser, const std::string& message);
   void broadcast_js(CefRefPtr<CefBrowser> browser, const std::string& script);
+  void extract_and_open_game_source(CefRefPtr<CefBrowser> browser);
 
   bool strip_shell_;
   bool strip_shell_active_;

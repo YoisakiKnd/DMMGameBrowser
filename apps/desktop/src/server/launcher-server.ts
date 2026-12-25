@@ -4,6 +4,7 @@ import embeddedUiHtml from "../ui/index.html" with { type: "text" };
 import { NativeCore } from "../ffi/core";
 import { DmmSplitProxy, type SplitProxyStats } from "../proxy/split-proxy";
 import {
+  BUILTIN_GAME_PRESETS,
   DesktopStore,
   type DesktopSettings,
   type StoredGame,
@@ -206,6 +207,43 @@ export class DesktopLauncherServer {
       if (method === "GET" && path === "/api/state") {
         const sampleMemory = url.searchParams.get("sampleMemory") !== "0";
         return this.json(this.buildState(sampleMemory));
+      }
+
+      if (method === "GET" && path === "/api/presets") {
+        const existingIds = new Set(this.store.listGames().map((g) => g.id));
+        const existingUrls = new Set(
+          this.store.listGames().map((g) => g.playUrl.replace(/\/+$/, "").toLowerCase())
+        );
+        const presets = BUILTIN_GAME_PRESETS.map((p) => ({
+          ...p,
+          installed:
+            existingIds.has(p.id) ||
+            existingUrls.has(p.playUrl.replace(/\/+$/, "").toLowerCase()),
+        }));
+        return this.json({ presets });
+      }
+
+      if (method === "POST" && path === "/api/presets/import") {
+        const body = (await req.json().catch(() => ({}))) as { ids?: string[] };
+        const wantIds = Array.isArray(body.ids) && body.ids.length > 0 ? new Set(body.ids) : null;
+        const existingIds = new Set(this.store.listGames().map((g) => g.id));
+        const added: StoredGame[] = [];
+        for (const p of BUILTIN_GAME_PRESETS) {
+          if (wantIds && !wantIds.has(p.id)) continue;
+          if (existingIds.has(p.id)) continue;
+          added.push(
+            this.store.upsertGame({
+              id: p.id,
+              title: p.title,
+              platform: p.platform,
+              playUrl: p.playUrl,
+              viewport: p.viewport,
+              profileId: p.profileId,
+              mutedByDefault: p.mutedByDefault,
+            })
+          );
+        }
+        return this.json({ addedCount: added.length, added });
       }
 
       if (method === "POST" && path === "/api/games") {
