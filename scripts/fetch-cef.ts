@@ -93,12 +93,16 @@ async function main() {
   }
 
   console.log("[fetch-cef] Extracting archive...");
-  const tmpExtract = resolve(THIRD_PARTY, "_cef_extract_tmp");
+  const tmpExtractName = "_cef_extract_tmp";
+  const tmpExtract = resolve(THIRD_PARTY, tmpExtractName);
   rmSync(tmpExtract, { recursive: true, force: true });
   mkdirSync(tmpExtract, { recursive: true });
 
-  const tar = spawnSync("tar", ["-xf", archivePath, "-C", tmpExtract], {
+  // Use relative filenames with cwd=THIRD_PARTY so GNU tar on Windows (Git Bash)
+  // never misinterprets drive letters like "D:\..." as remote hostnames.
+  const tar = spawnSync("tar", ["-xf", fileName, "-C", tmpExtractName], {
     stdio: "inherit",
+    cwd: THIRD_PARTY,
   });
   if (tar.status !== 0) {
     throw new Error(`tar extraction failed with code ${tar.status}`);
