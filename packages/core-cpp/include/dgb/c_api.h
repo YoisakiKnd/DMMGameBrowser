@@ -4,7 +4,9 @@
 #include <stdint.h>
 
 #if defined(_WIN32)
-  #if defined(DGB_BUILDING_SHARED)
+  #if defined(DGB_STATIC)
+    #define DGB_API
+  #elif defined(DGB_BUILDING_SHARED)
     #define DGB_API __declspec(dllexport)
   #else
     #define DGB_API __declspec(dllimport)

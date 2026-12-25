@@ -10,20 +10,30 @@ function resolveCoreLibPath(): string {
   const envPath = process.env.DGB_CORE_LIB_PATH;
   if (envPath && existsSync(envPath)) return envPath;
 
-  const prefix = process.platform === "win32" ? "" : "lib";
-  const filename = `${prefix}dgb_core.${suffix}`;
-  const candidates = [
-    resolve(import.meta.dir, "../../../../build/packages/core-cpp", filename),
-    resolve(import.meta.dir, "../../../../build/packages/core-cpp/Release", filename),
-    resolve(import.meta.dir, "../../../../build/packages/core-cpp/Debug", filename),
+  const filenames =
+    process.platform === "win32"
+      ? [`dgb_core.${suffix}`, `libdgb_core.${suffix}`]
+      : [`libdgb_core.${suffix}`];
+
+  const baseDirs = [
+    resolve(import.meta.dir, "../../../../build/packages/core-cpp"),
+    resolve(import.meta.dir, "../../../../build/packages/core-cpp/Release"),
+    resolve(import.meta.dir, "../../../../build/packages/core-cpp/Debug"),
   ];
+
+  const candidates: string[] = [];
+  for (const dir of baseDirs) {
+    for (const filename of filenames) {
+      candidates.push(resolve(dir, filename));
+    }
+  }
 
   for (const p of candidates) {
     if (existsSync(p)) return p;
   }
 
   throw new Error(
-    `Could not locate ${filename}. Run "bun run build:cpp" first. Checked:\n${candidates.join("\n")}`
+    `Could not locate ${filenames[0]}. Run "bun run build:cpp" first. Checked:\n${candidates.join("\n")}`
   );
 }
 
