@@ -212,8 +212,14 @@ constexpr const char* kUniversalSubFrameGameScript = R"JS(
   window.__DGB_FIT_MODE__ = 'contain';
 
   const STYLE_ID = '__dgb_subframe_clean_css__';
-  const BANNER_RE = /banner|promo|ad[-_]|ads|footer|header|notice|campaign|discord|fanza|sns|share|recommend|info[-_]?bar|spacing_top|dmm[-_]?ntg/i;
+  const BANNER_RE = /banner|promo|ad[-_]|ads|footer|header|notice|news|oshirase|announce|info[-_]?bar|information|campaign|discord|fanza|sns|share|recommend|spacing_top|dmm[-_]?ntg/i;
+  const NOTICE_IFRAME_RE = /notice|news|oshirase|announce|information|\/info\/|\/info\.|campaign|banner|twitter|discord|faq|help|support|ranking|doubleclick|googlesyndication|facebook|ad[-_]/i;
   const OVERLAY_RE = /loading|progress|spinner|modal|dialog|ime|input|toast|overlay|splash/i;
+  const HOST = (location.hostname || '').toLowerCase();
+  const IS_DMM_WRAPPER_HOST =
+    HOST.includes('osapi.dmm.') ||
+    HOST.endsWith('.dmm.com') ||
+    HOST.endsWith('.dmm.co.jp');
 
   let applying = false;
   let naturalAspect = 0;
@@ -297,6 +303,14 @@ constexpr const char* kUniversalSubFrameGameScript = R"JS(
   };
 
   const findNestedGameIframe = () => {
+    // If this document already has a game canvas container (e.g. Unity WebGL / PixiJS),
+    // any sibling <iframe> in the same document is an announcement board / news widget, NEVER the game!
+    if (
+      document.querySelector('canvas#unity-canvas, #unity-container, #gameContainer, #r_canvas, canvas')
+    ) {
+      return null;
+    }
+
     const specific =
       document.querySelector('iframe[src*="kcs2"]') ||
       document.querySelector('#htmlWrap iframe') ||
@@ -306,19 +320,27 @@ constexpr const char* kUniversalSubFrameGameScript = R"JS(
       document.querySelector('iframe[name="game_frame"]');
     if (specific) return specific;
 
+    // Only unwrap generic nested iframes on DMM/osapi wrapper hosts (Layer 2).
+    // Game-origin pages (Layer 3, e.g. cloudfront.net) host <canvas> directly; any iframe there is a notice/info box.
+    if (!IS_DMM_WRAPPER_HOST) return null;
+
     let best = null;
-    let bestArea = 0;
+    let bestScore = -1;
     for (const f of document.querySelectorAll('iframe')) {
-      const src = (f.getAttribute('src') || '').toLowerCase();
-      if (src.includes('doubleclick') || src.includes('googlesyndication') || src.includes('twitter') || src.includes('facebook')) {
-        continue;
-      }
+      const meta = `${f.getAttribute('src') || ''} ${f.id || ''} ${f.name || ''} ${typeof f.className === 'string' ? f.className : ''}`;
+      if (NOTICE_IFRAME_RE.test(meta)) continue;
       const rect = f.getBoundingClientRect();
       const w = Number(f.getAttribute('width')) || rect.width || f.clientWidth || 0;
       const h = Number(f.getAttribute('height')) || rect.height || f.clientHeight || 0;
-      if (w >= 400 && h >= 240 && w * h > bestArea) {
-        best = f;
-        bestArea = w * h;
+      if (w >= 400 && h >= 240) {
+        // Prefer larger iframes positioned near the top of the page (game is above notices/banners)
+        const area = w * h;
+        const topPenalty = Math.max(0, rect.top) * 200;
+        const score = area - topPenalty;
+        if (score > bestScore) {
+          best = f;
+          bestScore = score;
+        }
       }
     }
     return best;
@@ -409,7 +431,106 @@ constexpr const char* kUniversalSubFrameGameScript = R"JS(
       }
       if (!document.body) return;
 
-      // Priority 1: Nested game iframe (e.g. osapi.dmm.com wrapping kcs2 or cloudfront.net)
+      // Priority 1: Game <canvas> ALWAYS takes precedence over any sibling <iframe>
+      // (so Unity/PixiJS games never get overridden by an announcement/notice <iframe> below the canvas!)
+      const canvas = findGameCanvas();
+      if (canvas) {
+        const isAlreadyStyled = canvas.getAttribute('data-dgb-sub-canvas') === '1';
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+
+        // Determine true aspect ratio from canvas buffer dimensions (DPR cancels out!) or initial CSS rect
+        let bufW = canvas.width || 0;
+        let bufH = canvas.height || 0;
+        let logicalW = 0;
+        let logicalH = 0;
+
+        if (bufW >= 480 && bufH >= 300) {
+          naturalAspect = bufW / bufH;
+          if (dpr > 1.05 && bufW > 1600) {
+            logicalW = Math.round(bufW / dpr);
+            logicalH = Math.round(bufH / dpr);
+          } else {
+            logicalW = bufW;
+            logicalH = bufH;
+          }
+        } else if (!isAlreadyStyled && rect.width >= 480 && rect.height >= 300) {
+          naturalAspect = rect.width / rect.height;
+          logicalW = Math.round(rect.width);
+          logicalH = Math.round(rect.height);
+        } else if (!naturalAspect) {
+          naturalAspect = 16 / 9;
+        }
+
+        if (logicalW >= 480 && logicalH >= 300) {
+          reportGameSize(logicalW, logicalH);
+        }
+
+        if (canvas !== observedEl) {
+          if (observedEl && ro) ro.unobserve(observedEl);
+          observedEl = canvas;
+          if (ro) ro.observe(canvas);
+        }
+
+        ensureStyle();
+        document.documentElement.classList.add('dgb-sub-clean');
+        canvas.setAttribute('data-dgb-sub-canvas', '1');
+
+        // Hide all promo banners, announcement iframes, Discord links, FANZA bars, footers & headers
+        let cur = canvas;
+        let depth = 0;
+        while (cur && cur !== document.body && cur.parentElement) {
+          const parent = cur.parentElement;
+          if (parent !== document.body) {
+            parent.setAttribute('data-dgb-sub-keep', '1');
+          }
+          for (const sibling of parent.children) {
+            if (sibling === cur) continue;
+            if (!shouldKeepCanvasSibling(sibling, depth === 0)) {
+              sibling.setAttribute('data-dgb-sub-hide', '1');
+            }
+          }
+          cur = parent;
+          depth++;
+        }
+
+        // Fit or Fill the pure game <canvas> inside 100vw x 100vh cleanly (preserves mouse coordinates!)
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        if (vw > 0 && vh > 0) {
+          if (window.__DGB_FIT_MODE__ === 'fill') {
+            canvas.style.setProperty('position', 'fixed', 'important');
+            canvas.style.setProperty('left', '0', 'important');
+            canvas.style.setProperty('top', '0', 'important');
+            canvas.style.setProperty('transform', 'none', 'important');
+            canvas.style.setProperty('width', '100vw', 'important');
+            canvas.style.setProperty('height', '100vh', 'important');
+            canvas.style.setProperty('z-index', '2147483640', 'important');
+          } else {
+            const ar = naturalAspect > 0.2 ? naturalAspect : (16 / 9);
+            let tw = vw;
+            let th = vh;
+            if (vw / vh > ar) {
+              th = vh;
+              tw = Math.round(vh * ar);
+            } else {
+              tw = vw;
+              th = Math.round(vw / ar);
+            }
+            canvas.style.setProperty('position', 'fixed', 'important');
+            canvas.style.setProperty('left', '50%', 'important');
+            canvas.style.setProperty('top', '50%', 'important');
+            canvas.style.setProperty('transform', 'translate(-50%, -50%)', 'important');
+            canvas.style.setProperty('width', tw + 'px', 'important');
+            canvas.style.setProperty('height', th + 'px', 'important');
+            canvas.style.setProperty('z-index', '2147483640', 'important');
+          }
+        }
+        return;
+      }
+
+      // Priority 2: Only when this frame has NO game <canvas>, unwrap a nested game <iframe>
+      // (e.g. osapi.dmm.com wrapping KanColle kcs2 or cloudfront.net)
       const nestedIframe = findNestedGameIframe();
       if (nestedIframe) {
         if (nestedIframe !== observedEl) {
@@ -434,104 +555,6 @@ constexpr const char* kUniversalSubFrameGameScript = R"JS(
             }
           }
           cur = parent;
-        }
-        return;
-      }
-
-      // Priority 2: Game <canvas> (e.g. Twinkle Star Knights Unity WebGL, KanColle kcs2, PixiJS, etc.)
-      const canvas = findGameCanvas();
-      if (!canvas) return;
-
-      const isAlreadyStyled = canvas.getAttribute('data-dgb-sub-canvas') === '1';
-      const dpr = window.devicePixelRatio || 1;
-      const rect = canvas.getBoundingClientRect();
-
-      // Determine true aspect ratio from canvas buffer dimensions (DPR cancels out!) or initial CSS rect
-      let bufW = canvas.width || 0;
-      let bufH = canvas.height || 0;
-      let logicalW = 0;
-      let logicalH = 0;
-
-      if (bufW >= 480 && bufH >= 300) {
-        naturalAspect = bufW / bufH;
-        // If buffer is DPR-scaled (e.g. 2400x1440 on 2x screen), normalize logical window target
-        if (dpr > 1.05 && bufW > 1600) {
-          logicalW = Math.round(bufW / dpr);
-          logicalH = Math.round(bufH / dpr);
-        } else {
-          logicalW = bufW;
-          logicalH = bufH;
-        }
-      } else if (!isAlreadyStyled && rect.width >= 480 && rect.height >= 300) {
-        naturalAspect = rect.width / rect.height;
-        logicalW = Math.round(rect.width);
-        logicalH = Math.round(rect.height);
-      } else if (!naturalAspect) {
-        naturalAspect = 16 / 9;
-      }
-
-      if (logicalW >= 480 && logicalH >= 300) {
-        reportGameSize(logicalW, logicalH);
-      }
-
-      if (canvas !== observedEl) {
-        if (observedEl && ro) ro.unobserve(observedEl);
-        observedEl = canvas;
-        if (ro) ro.observe(canvas);
-      }
-
-      ensureStyle();
-      document.documentElement.classList.add('dgb-sub-clean');
-      canvas.setAttribute('data-dgb-sub-canvas', '1');
-
-      // Hide all promo banners, Discord links, FANZA bars, footers & headers around the game canvas
-      let cur = canvas;
-      let depth = 0;
-      while (cur && cur !== document.body && cur.parentElement) {
-        const parent = cur.parentElement;
-        if (parent !== document.body) {
-          parent.setAttribute('data-dgb-sub-keep', '1');
-        }
-        for (const sibling of parent.children) {
-          if (sibling === cur) continue;
-          if (!shouldKeepCanvasSibling(sibling, depth === 0)) {
-            sibling.setAttribute('data-dgb-sub-hide', '1');
-          }
-        }
-        cur = parent;
-        depth++;
-      }
-
-      // Fit or Fill the pure game <canvas> inside 100vw x 100vh cleanly (preserves mouse coordinates!)
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      if (vw > 0 && vh > 0) {
-        if (window.__DGB_FIT_MODE__ === 'fill') {
-          canvas.style.setProperty('position', 'fixed', 'important');
-          canvas.style.setProperty('left', '0', 'important');
-          canvas.style.setProperty('top', '0', 'important');
-          canvas.style.setProperty('transform', 'none', 'important');
-          canvas.style.setProperty('width', '100vw', 'important');
-          canvas.style.setProperty('height', '100vh', 'important');
-          canvas.style.setProperty('z-index', '2147483640', 'important');
-        } else {
-          const ar = naturalAspect > 0.2 ? naturalAspect : (16 / 9);
-          let tw = vw;
-          let th = vh;
-          if (vw / vh > ar) {
-            th = vh;
-            tw = Math.round(vh * ar);
-          } else {
-            tw = vw;
-            th = Math.round(vw / ar);
-          }
-          canvas.style.setProperty('position', 'fixed', 'important');
-          canvas.style.setProperty('left', '50%', 'important');
-          canvas.style.setProperty('top', '50%', 'important');
-          canvas.style.setProperty('transform', 'translate(-50%, -50%)', 'important');
-          canvas.style.setProperty('width', tw + 'px', 'important');
-          canvas.style.setProperty('height', th + 'px', 'important');
-          canvas.style.setProperty('z-index', '2147483640', 'important');
         }
       }
     } finally {
@@ -909,6 +932,15 @@ void DgbClient::extract_and_open_game_source(CefRefPtr<CefBrowser> browser) {
     const std::string url = frame->GetURL().ToString();
     if (url.rfind("http://", 0) != 0 && url.rfind("https://", 0) != 0) continue;
     if (ad_blocker_.should_block_url(url)) continue;
+    // Never extract announcement / notice / news / info iframes as the game source
+    if (url.find("notice") != std::string::npos ||
+        url.find("oshirase") != std::string::npos ||
+        url.find("information") != std::string::npos ||
+        url.find("/info/") != std::string::npos ||
+        url.find("/news/") != std::string::npos ||
+        url.find("announce") != std::string::npos) {
+      continue;
+    }
 
     if (url.find("osapi.dmm.") != std::string::npos) {
       if (best_osapi_url.empty()) best_osapi_url = url;
