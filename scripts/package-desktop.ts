@@ -75,10 +75,15 @@ ${launchHint}
 - Cmd/Ctrl + Shift + S : 无损 PNG 游戏画面截图
 - F5 / Cmd/Ctrl + R    : 刷新游戏
 
-【数据隔离与便携模式】
-- 默认将游戏资源（IndexedDB / Cache / Cookies）存放在系统独立应用数据目录，绝不污染日常浏览器；
-  可在左侧「设置」页随时修改为任意外置硬盘或自定义目录。
-- 如需完全便携模式（把数据存在本文件夹内的 data/ 目录），只需在本目录新建一个空文件 portable.txt 即可。
+【独立桌面窗口】
+- 启动后直接以独立的原生 CEF Alloy 窗口打开 WinUI 3 游戏库（不借用日常浏览器，Windows 版无 CMD 黑框），
+  关闭主窗口时整个软件干净退出，不留后台残留。
+
+【默认便携模式（零 C 盘写入，整个文件夹可随意移动）】
+- 只要解压到普通可写目录（如 D 盘、E 盘、移动硬盘），所有配置、游戏 IndexedDB 素材、截图与同步包
+  默认全部保存在本目录的 data/ 文件夹下，1 个字节都不写 C 盘！
+- 默认采用相对路径（./profiles、./screenshots），整个文件夹随便挪到别的盘或别的电脑都能直接接着玩。
+- 也支持在左侧「设置 → 资源存储与便携隔离」里填入新路径并点击「迁移现有数据」一键搬家。
 
 【分流代理与多端加密同步】
 - 在左侧「设置」可开启内置 DMM/FANZA 域名分流代理（支持 http:// 与 socks5:// 上游日区代理）。
@@ -109,14 +114,17 @@ function main() {
     process.platform === "win32" ? "DMMGameBrowserLauncher.exe" : "dgb-launcher";
   const launcherOut = join(stageDir, launcherExeName);
   console.log(`[package] Compiling standalone launcher -> ${launcherExeName}`);
-  runChecked("bun", [
+  const compileArgs = [
     "build",
     "--compile",
     "--minify",
-    join(ROOT, "apps/desktop/src/ui-entry.ts"),
-    "--outfile",
-    launcherOut,
-  ]);
+  ];
+  if (process.platform === "win32") {
+    // Hide the black CMD console window on Windows so double-clicking opens only the native WinUI 3 window.
+    compileArgs.push("--windows-hide-console");
+  }
+  compileArgs.push(join(ROOT, "apps/desktop/src/ui-entry.ts"), "--outfile", launcherOut);
+  runChecked("bun", compileArgs);
 
   // 2. Copy C++20 shared core library next to the launcher
   const coreLibSrc =

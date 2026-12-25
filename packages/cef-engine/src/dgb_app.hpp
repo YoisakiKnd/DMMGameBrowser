@@ -24,6 +24,7 @@ struct LaunchOptions {
   bool strip_shell = true;
   bool muted_by_default = false;
   bool cookie_only = false;
+  bool ui_mode = false;
 };
 
 LaunchOptions parse_launch_options(const std::vector<std::string>& args);

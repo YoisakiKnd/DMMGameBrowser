@@ -135,11 +135,26 @@ std::string js_escape_single_quote(const std::string& input) {
 DgbClient::DgbClient(bool strip_shell,
                      std::string cookies_export_path,
                      std::string screenshots_dir,
-                     bool muted_by_default)
+                     bool muted_by_default,
+                     bool ui_mode)
     : strip_shell_(strip_shell),
       cookies_export_path_(std::move(cookies_export_path)),
       screenshots_dir_(std::move(screenshots_dir)),
-      muted_by_default_(muted_by_default) {}
+      muted_by_default_(muted_by_default),
+      ui_mode_(ui_mode) {}
+
+bool DgbClient::OnBeforeDownload(
+    CefRefPtr<CefBrowser> /*browser*/,
+    CefRefPtr<CefDownloadItem> /*download_item*/,
+    const CefString& suggested_name,
+    CefRefPtr<CefBeforeDownloadCallback> callback) {
+  CEF_REQUIRE_UI_THREAD();
+  if (callback) {
+    callback->Continue(suggested_name, true);
+    return true;
+  }
+  return false;
+}
 
 void DgbClient::OnTitleChange(CefRefPtr<CefBrowser> browser,
                               const CefString& title) {
@@ -163,7 +178,7 @@ bool DgbClient::OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
                               CefEventHandle /*os_event*/,
                               bool* /*is_keyboard_shortcut*/) {
   CEF_REQUIRE_UI_THREAD();
-  if (event.type != KEYEVENT_RAWKEYDOWN || !browser || !browser->GetHost()) {
+  if (ui_mode_ || event.type != KEYEVENT_RAWKEYDOWN || !browser || !browser->GetHost()) {
     return false;
   }
 

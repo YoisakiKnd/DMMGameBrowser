@@ -48,6 +48,9 @@ LaunchOptions parse_launch_options(const std::vector<std::string>& args) {
       opts.screenshots_dir = std::string(arg.substr(22));
     } else if (arg == "--dgb-muted=1") {
       opts.muted_by_default = true;
+    } else if (arg == "--dgb-ui-mode=1") {
+      opts.ui_mode = true;
+      opts.strip_shell = false;
     } else if (arg == "--dgb-cookie-only=1") {
       opts.cookie_only = true;
     } else if (starts_with(arg, "--dgb-width=")) {
@@ -165,12 +168,14 @@ void DgbApp::OnContextInitialized() {
     window_info.bounds.height = opts.height;
 
     CefBrowserSettings browser_settings;
-    // Dark canvas backdrop so there's no white flash before game loads.
-    browser_settings.background_color = CefColorSetARGB(255, 11, 12, 16);
+    // Match WinUI 3 dark Mica backdrop in UI mode, or near-black in game mode.
+    browser_settings.background_color = opts.ui_mode
+                                            ? CefColorSetARGB(255, 32, 32, 32)
+                                            : CefColorSetARGB(255, 11, 12, 16);
 
     CefRefPtr<DgbClient> client(new DgbClient(
         opts.strip_shell, opts.cookies_export_path, opts.screenshots_dir,
-        opts.muted_by_default));
+        opts.muted_by_default, opts.ui_mode));
 
     std::fprintf(stdout,
                  "[DGB-CEF] Launching Alloy window (%dx%d, lowMemory=%d, stripShell=%d): %s\n",

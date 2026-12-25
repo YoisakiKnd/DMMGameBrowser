@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import embeddedUiHtml from "../ui/index.html" with { type: "text" };
 import { NativeCore } from "../ffi/core";
@@ -27,6 +27,10 @@ export interface LauncherStateResponse {
   bunVersion: string;
   launcherRssMb: number;
   cefBinaryReady: boolean;
+  portableMode: boolean;
+  dataRoot: string;
+  resolvedProfilesRoot: string;
+  resolvedScreenshotsDir: string;
   settings: DesktopSettings;
   proxy: SplitProxyStats;
   games: EnrichedGame[];
@@ -38,6 +42,7 @@ export interface LauncherStateResponse {
 export interface LauncherServerOptions {
   repoRoot: string;
   dataRoot?: string;
+  portableMode?: boolean;
   dbPath?: string;
   port?: number;
   autoStartProxy?: boolean;
@@ -159,6 +164,10 @@ export class DesktopLauncherServer {
       bunVersion: Bun.version,
       launcherRssMb,
       cefBinaryReady: this.cef.resolveCefBinary() !== null,
+      portableMode: this.opts.portableMode ?? true,
+      dataRoot: this.store.dataRoot,
+      resolvedProfilesRoot: this.store.getResolvedProfilesRoot(),
+      resolvedScreenshotsDir: this.store.getResolvedScreenshotsDir(),
       settings,
       proxy: this.proxy.getStats(),
       games: enriched,
@@ -264,9 +273,11 @@ export class DesktopLauncherServer {
           const settings = this.store.getSettings();
           await this.syncProxyLifecycle(settings);
           const profileDir = this.store.resolveProfilePath(game.profileId);
+          const screenshotsDir = this.store.getResolvedScreenshotsDir();
           const running = this.cef.launchGame(
             game,
             profileDir,
+            screenshotsDir,
             settings,
             this.proxy.getStats().listenUrl,
             (exitedGame) => {
@@ -327,6 +338,52 @@ export class DesktopLauncherServer {
         return this.json({
           settings: updated,
           proxy: this.proxy.getStats(),
+        });
+      }
+
+      if (method === "POST" && path === "/api/storage/migrate") {
+        if (this.cef.listRunning(false).length > 0) {
+          return this.json(
+            { error: "请先关闭所有正在运行的游戏窗口，再迁移游戏资源目录。" },
+            409
+          );
+        }
+        const body = (await req.json()) as {
+          targetProfilesDir?: string;
+          removeSource?: boolean;
+        };
+        const rawTarget = body.targetProfilesDir?.trim();
+        if (!rawTarget) {
+          return this.json({ error: "请输入目标目录路径" }, 400);
+        }
+        const fromDir = this.store.getResolvedProfilesRoot();
+        const toDir = this.store.resolveDataPath(rawTarget);
+        if (fromDir === toDir) {
+          return this.json({
+            migratedBytes: 0,
+            fromDir,
+            toDir,
+            unchanged: true,
+          });
+        }
+
+        mkdirSync(toDir, { recursive: true });
+        let migratedBytes = 0;
+        if (existsSync(fromDir)) {
+          const sz = Number(this.core.getProfileDirSize(fromDir));
+          migratedBytes = sz > 0 ? sz : 0;
+          cpSync(fromDir, toDir, { recursive: true, force: true });
+          if (body.removeSource) {
+            rmSync(fromDir, { recursive: true, force: true });
+          }
+        }
+
+        this.store.saveSettings({ profilesRootDir: rawTarget });
+        return this.json({
+          migratedBytes,
+          fromDir,
+          toDir,
+          storedPath: rawTarget,
         });
       }
 

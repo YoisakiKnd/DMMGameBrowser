@@ -111,10 +111,11 @@ export class DesktopSyncService {
       await client.push(payload);
       target = syncCfg.webdavUrl.trim();
     } else {
-      const filePath = syncCfg.localSyncFilePath.trim();
-      if (!filePath) {
-        throw new Error("请填写本地加密同步文件路径（例如 iCloud Drive / OneDrive 目录）。");
+      const rawPath = syncCfg.localSyncFilePath.trim();
+      if (!rawPath) {
+        throw new Error("请填写本地加密同步文件路径（例如 ./sync.enc.json 或 iCloud Drive 目录）。");
       }
+      const filePath = this.store.resolveDataPath(rawPath);
       const envelope = await encryptSyncPayload(payload, syncCfg.passphrase);
       mkdirSync(dirname(filePath), { recursive: true });
       writeFileSync(filePath, JSON.stringify(envelope, null, 2), "utf8");
@@ -158,9 +159,10 @@ export class DesktopSyncService {
       payload = await client.pull();
       source = syncCfg.webdavUrl.trim();
     } else {
-      const filePath = syncCfg.localSyncFilePath.trim();
+      const rawPath = syncCfg.localSyncFilePath.trim();
+      const filePath = rawPath ? this.store.resolveDataPath(rawPath) : "";
       if (!filePath || !existsSync(filePath)) {
-        throw new Error(`未找到本地加密同步文件：${filePath}`);
+        throw new Error(`未找到本地加密同步文件：${filePath || rawPath}`);
       }
       const envelope = JSON.parse(readFileSync(filePath, "utf8")) as EncryptedEnvelope;
       payload = await decryptSyncPayload(envelope, syncCfg.passphrase);

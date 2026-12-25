@@ -83,6 +83,7 @@ export class CefProcessManager {
   launchGame(
     game: StoredGame,
     profileDir: string,
+    screenshotsDir: string,
     settings: DesktopSettings,
     splitProxyUrl: string | null,
     onExit?: (game: StoredGame, profileDir: string) => void
@@ -100,8 +101,8 @@ export class CefProcessManager {
     }
 
     mkdirSync(profileDir, { recursive: true });
-    if (settings.screenshotsDir) {
-      mkdirSync(settings.screenshotsDir, { recursive: true });
+    if (screenshotsDir) {
+      mkdirSync(screenshotsDir, { recursive: true });
     }
 
     const width = game.viewport?.width ?? 1280;
@@ -118,8 +119,8 @@ export class CefProcessManager {
       `--dgb-strip-shell=${settings.stripShellByDefault ? "1" : "0"}`,
     ];
 
-    if (settings.screenshotsDir) {
-      args.push(`--dgb-screenshots-dir=${settings.screenshotsDir}`);
+    if (screenshotsDir) {
+      args.push(`--dgb-screenshots-dir=${screenshotsDir}`);
     }
     if (game.mutedByDefault) {
       args.push("--dgb-muted=1");

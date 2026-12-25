@@ -242,6 +242,22 @@ describe("DesktopLauncherServer HTTP API & C++ Cache Cleanup", () => {
       const state = (await stateRes.json()) as LauncherStateResponse;
       expect(state.launcherRssMb).toBeLessThan(200);
       expect(state.games.some((g) => g.id === game.id && g.profileSizeBytes === 4096)).toBe(true);
+
+      // Migrate profiles to a brand-new folder and verify IndexedDB moved intact
+      const migratedTarget = join(tmpRoot, "moved-disk", "profiles");
+      const migRes = await fetch(`${uiUrl}/api/storage/migrate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetProfilesDir: migratedTarget, removeSource: true }),
+      });
+      expect(migRes.status).toBe(200);
+      const migJson = (await migRes.json()) as { migratedBytes: number; toDir: string };
+      expect(migJson.migratedBytes).toBe(4096);
+      expect(migJson.toDir).toBe(migratedTarget);
+
+      const stateAfterMig = (await (await fetch(`${uiUrl}/api/state?sampleMemory=0`)).json()) as LauncherStateResponse;
+      expect(stateAfterMig.resolvedProfilesRoot).toBe(migratedTarget);
+      expect(stateAfterMig.games.some((g) => g.id === game.id && g.profileSizeBytes === 4096)).toBe(true);
     } finally {
       await launcher.stop();
       rmSync(tmpRoot, { recursive: true, force: true });

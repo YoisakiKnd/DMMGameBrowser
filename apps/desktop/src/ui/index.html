@@ -1270,24 +1270,35 @@
             <form id="settings-form">
               <!-- Group 1: Storage -->
               <div class="settings-section">
-                <h2 class="settings-group-title">资源存储与隔离</h2>
+                <h2 class="settings-group-title">资源存储与便携隔离</h2>
                 <div class="settings-stack">
+                  <div class="settings-card">
+                    <div>
+                      <div class="sc-title" id="storage-mode-title">便携模式（零系统盘写入）</div>
+                      <div class="sc-desc" id="storage-mode-desc">当前数据根目录加载中...</div>
+                    </div>
+                    <span class="status-pill ok" id="storage-mode-pill">便携 ./data</span>
+                  </div>
+
                   <div class="settings-card stacked">
                     <div class="sc-left">
                       <div class="sc-icon">
                         <svg viewBox="0 0 20 20"><path d="M2.5 5.5A1.5 1.5 0 0 1 4 4h3.8l1.7 1.8H16A1.5 1.5 0 0 1 17.5 7.3v7.2A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5v-9z"/></svg>
                       </div>
                       <div>
-                        <div class="sc-title">独立 Profile 根目录</div>
-                        <div class="sc-desc">所有游戏的 IndexedDB 素材、Cookies 和缓存都存放在此路径下，与日常浏览器物理隔离</div>
+                        <div class="sc-title">独立 Profile 根目录（支持相对路径 ./profiles 或任意盘符绝对路径）</div>
+                        <div class="sc-desc" id="s-profiles-resolved">实际路径加载中...</div>
                       </div>
                     </div>
-                    <input class="win-input" id="s-profiles-root" type="text" required />
+                    <div style="display:flex;gap:8px;align-items:center">
+                      <input class="win-input" id="s-profiles-root" type="text" required />
+                      <button type="button" class="win-btn" id="btn-migrate-profiles" title="把现有游戏缓存与登录态完整拷贝到输入框里的新目录">迁移现有数据</button>
+                    </div>
                   </div>
                   <div class="settings-card stacked">
                     <div>
                       <div class="sc-title">游戏截图保存目录 (Cmd/Ctrl + Shift + S)</div>
-                      <div class="sc-desc">无损 PNG 游戏画面截图将自动保存到此目录</div>
+                      <div class="sc-desc">默认相对路径 ./screenshots（随便携文件夹一起移动）</div>
                     </div>
                     <input class="win-input" id="s-screenshots-dir" type="text" />
                   </div>
@@ -1596,6 +1607,16 @@
     function populateSettingsForm() {
       if (!currentState) return;
       const s = currentState.settings;
+      document.getElementById("storage-mode-title").textContent = currentState.portableMode
+        ? "便携模式（默认零 C 盘/系统盘写入，整个文件夹可直接拷走）"
+        : "用户数据目录模式（当前程序目录只读，已自动回退）";
+      document.getElementById("storage-mode-desc").textContent =
+        `数据根目录：${currentState.dataRoot}`;
+      document.getElementById("storage-mode-pill").textContent = currentState.portableMode
+        ? "便携 ./data"
+        : "系统用户目录";
+      document.getElementById("s-profiles-resolved").textContent =
+        `当前实际生效路径：${currentState.resolvedProfilesRoot}`;
       document.getElementById("s-profiles-root").value = s.profilesRootDir;
       document.getElementById("s-screenshots-dir").value = s.screenshotsDir || "";
       document.getElementById("s-proxy-enabled").checked = s.proxy.enabled;
@@ -1734,8 +1755,8 @@
       document.getElementById("mem-sub").textContent = `启动器常驻 ${st.launcherRssMb} MB · 关窗归零`;
 
       document.getElementById("storage-total").textContent = formatBytes(st.totalStorageBytes);
-      document.getElementById("storage-path").textContent = st.settings.profilesRootDir;
-      document.getElementById("storage-path").title = st.settings.profilesRootDir;
+      document.getElementById("storage-path").textContent = st.resolvedProfilesRoot || st.settings.profilesRootDir;
+      document.getElementById("storage-path").title = st.resolvedProfilesRoot || st.settings.profilesRootDir;
 
       document.getElementById("traffic-total").textContent =
         `${st.proxy.proxiedRequests} 代理 · ${st.proxy.blockedRequests} 拦截`;
@@ -1999,6 +2020,33 @@
     document.getElementById("btn-reset-settings-form").addEventListener("click", () => {
       populateSettingsForm();
       showToast("已还原为当前保存的设置");
+    });
+
+    document.getElementById("btn-migrate-profiles").addEventListener("click", async () => {
+      const target = document.getElementById("s-profiles-root").value.trim();
+      if (!target) {
+        showToast("请先输入目标目录路径");
+        return;
+      }
+      const removeOld = confirm(
+        `将把现有全部游戏缓存和登录态复制到：\n${target}\n\n复制完成后是否删除旧目录？（点“确定”删除旧目录，点“取消”仅复制并保留旧目录备份）`
+      );
+      try {
+        showToast("正在迁移游戏资源目录，请稍候...");
+        const res = await api("/api/storage/migrate", {
+          method: "POST",
+          body: JSON.stringify({ targetProfilesDir: target, removeSource: removeOld }),
+        });
+        if (res.unchanged) {
+          showToast("目标路径与当前路径相同，无需迁移");
+        } else {
+          showToast(`迁移完成（${formatBytes(res.migratedBytes)}）→ ${res.toDir}`);
+        }
+        await refreshState(false);
+        populateSettingsForm();
+      } catch (err) {
+        showToast("迁移失败：" + err.message);
+      }
     });
 
     document.getElementById("btn-add-game").addEventListener("click", () => openGameModal());

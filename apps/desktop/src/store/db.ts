@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, isAbsolute, resolve } from "node:path";
 import { DEFAULT_MEMORY_PROFILE, type EngineMemoryProfile, type GameEntry } from "@dgb/shared-ts";
 
 export interface SplitProxySettings {
@@ -46,10 +46,12 @@ export interface DesktopSettings {
   sync: SyncSettings;
 }
 
-export function createDefaultSettings(dataRoot: string): DesktopSettings {
+export function createDefaultSettings(): DesktopSettings {
   return {
-    profilesRootDir: resolve(dataRoot, "profiles"),
-    screenshotsDir: resolve(dataRoot, "screenshots"),
+    // Stored as portable relative paths by default so moving the entire folder
+    // to another drive/PC works seamlessly with zero C:\ drive writes.
+    profilesRootDir: "./profiles",
+    screenshotsDir: "./screenshots",
     stripShellByDefault: true,
     lowMemoryByDefault: true,
     proxy: {
@@ -66,7 +68,7 @@ export function createDefaultSettings(dataRoot: string): DesktopSettings {
       webdavUrl: "",
       webdavUsername: "",
       webdavPassword: "",
-      localSyncFilePath: resolve(dataRoot, "sync.enc.json"),
+      localSyncFilePath: "./sync.enc.json",
       passphrase: "",
       defaultProfileId: "dmm-shared",
       deviceName: `${process.platform}-${process.arch}`,
@@ -120,10 +122,12 @@ export interface StoredGame extends GameEntry {
 export class DesktopStore {
   private readonly db: Database;
   private readonly defaults: DesktopSettings;
+  public readonly dataRoot: string;
 
-  constructor(dbPath: string, repoRoot: string) {
+  constructor(dbPath: string, dataRoot: string) {
     mkdirSync(dirname(dbPath), { recursive: true });
-    this.defaults = createDefaultSettings(repoRoot);
+    this.dataRoot = resolve(dataRoot);
+    this.defaults = createDefaultSettings();
     this.db = new Database(dbPath, { create: true });
     this.db.exec("PRAGMA journal_mode = WAL;");
     this.initSchema();
@@ -317,10 +321,28 @@ export class DesktopStore {
     return merged;
   }
 
+  /** Resolves a stored path: relative paths anchor to dataRoot for full portability. */
+  resolveDataPath(storedPath: string): string {
+    const trimmed = storedPath.trim();
+    if (!trimmed) return this.dataRoot;
+    return isAbsolute(trimmed) ? resolve(trimmed) : resolve(this.dataRoot, trimmed);
+  }
+
+  getResolvedProfilesRoot(): string {
+    return this.resolveDataPath(this.getSettings().profilesRootDir);
+  }
+
+  getResolvedScreenshotsDir(): string {
+    return this.resolveDataPath(this.getSettings().screenshotsDir);
+  }
+
+  getResolvedLocalSyncFilePath(overridePath?: string): string {
+    return this.resolveDataPath(overridePath ?? this.getSettings().sync.localSyncFilePath);
+  }
+
   resolveProfilePath(profileId: string): string {
-    const settings = this.getSettings();
     const safeId = profileId.replace(/[^a-zA-Z0-9._-]/g, "_") || "default";
-    return resolve(settings.profilesRootDir, safeId);
+    return resolve(this.getResolvedProfilesRoot(), safeId);
   }
 
   close(): void {

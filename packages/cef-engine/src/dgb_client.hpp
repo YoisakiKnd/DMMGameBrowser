@@ -9,6 +9,7 @@
 #include "include/cef_client.h"
 #include "include/cef_devtools_message_observer.h"
 #include "include/cef_display_handler.h"
+#include "include/cef_download_handler.h"
 #include "include/cef_keyboard_handler.h"
 #include "include/cef_life_span_handler.h"
 #include "include/cef_load_handler.h"
@@ -20,6 +21,7 @@ namespace dgb::cef {
 
 class DgbClient : public CefClient,
                   public CefDisplayHandler,
+                  public CefDownloadHandler,
                   public CefKeyboardHandler,
                   public CefLifeSpanHandler,
                   public CefLoadHandler,
@@ -30,13 +32,21 @@ class DgbClient : public CefClient,
   explicit DgbClient(bool strip_shell,
                      std::string cookies_export_path = "",
                      std::string screenshots_dir = "",
-                     bool muted_by_default = false);
+                     bool muted_by_default = false,
+                     bool ui_mode = false);
 
   CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
+  CefRefPtr<CefDownloadHandler> GetDownloadHandler() override { return this; }
   CefRefPtr<CefKeyboardHandler> GetKeyboardHandler() override { return this; }
   CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }
   CefRefPtr<CefLoadHandler> GetLoadHandler() override { return this; }
   CefRefPtr<CefRequestHandler> GetRequestHandler() override { return this; }
+
+  // CefDownloadHandler (enables "Save As" dialog for Cookie JSON export in Alloy UI mode)
+  bool OnBeforeDownload(CefRefPtr<CefBrowser> browser,
+                        CefRefPtr<CefDownloadItem> download_item,
+                        const CefString& suggested_name,
+                        CefRefPtr<CefBeforeDownloadCallback> callback) override;
 
   // CefDisplayHandler
   void OnTitleChange(CefRefPtr<CefBrowser> browser,
@@ -91,6 +101,7 @@ class DgbClient : public CefClient,
   std::string cookies_export_path_;
   std::string screenshots_dir_;
   bool muted_by_default_;
+  bool ui_mode_;
   bool always_on_top_ = false;
   int next_devtools_id_ = 1;
   dgb::AdBlocker ad_blocker_;
