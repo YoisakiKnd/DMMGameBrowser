@@ -52,17 +52,16 @@ int APIENTRY wWinMain(HINSTANCE hInstance,
                       LPTSTR /*lpCmdLine*/,
                       int /*nCmdShow*/) {
   CefMainArgs main_args(hInstance);
-
-  // Sub-processes (Renderer / GPU / Utility) execute and exit here.
-  const int exit_code = CefExecuteProcess(main_args, nullptr, nullptr);
-  if (exit_code >= 0) {
-    return exit_code;
-  }
-
   enable_high_dpi();
 
   const auto opts = dgb::cef::parse_launch_options(collect_utf8_args());
   CefRefPtr<dgb::cef::DgbApp> app(new dgb::cef::DgbApp(opts));
+
+  // Sub-processes (Renderer / GPU / Utility) execute and exit here.
+  const int exit_code = CefExecuteProcess(main_args, app.get(), nullptr);
+  if (exit_code >= 0) {
+    return exit_code;
+  }
 
   CefSettings settings;
   settings.no_sandbox = true;

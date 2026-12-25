@@ -183,7 +183,7 @@ async function runWithServer(
           "--dgb-width=1180",
           "--dgb-height=780",
         ],
-        { stdio: "ignore" }
+        { cwd: dirname(cefBin), stdio: "ignore" }
       );
       uiWindowChild.once("exit", () => {
         void shutdown();

@@ -133,6 +133,7 @@ export class CefProcessManager {
     }
 
     const child = spawn(binPath, args, {
+      cwd: dirname(binPath),
       stdio: ["ignore", "pipe", "pipe"],
     });
 

@@ -95,6 +95,13 @@ void DgbApp::OnBeforeCommandLineProcessing(
   command_line->AppendSwitch("use-mock-keychain");
 #endif
 
+  // Ensure WebGL / WebGL2 (Unity WebGL, PixiJS, Live2D, etc.) works reliably on
+  // all GPUs and preserves SwiftShader fallback (Chromium 135+ disables it by default).
+  command_line->AppendSwitch("ignore-gpu-blocklist");
+  command_line->AppendSwitch("enable-webgl");
+  command_line->AppendSwitch("enable-gpu-rasterization");
+  command_line->AppendSwitch("enable-unsafe-swiftshader");
+
   if (!opts_.proxy_server.empty()) {
     command_line->AppendSwitchWithValue("proxy-server", opts_.proxy_server);
   }
@@ -168,6 +175,7 @@ void DgbApp::OnContextInitialized() {
     window_info.bounds.height = opts.height;
 
     CefBrowserSettings browser_settings;
+    browser_settings.webgl = STATE_ENABLED;
     // Match WinUI 3 dark Mica backdrop in UI mode, or near-black in game mode.
     browser_settings.background_color = opts.ui_mode
                                             ? CefColorSetARGB(255, 32, 32, 32)

@@ -32,9 +32,12 @@ AdBlocker::AdBlocker() {
       "accounts.dmm.co.jp",
       "games.dmm.com",
       "games.dmm.co.jp",
+      "play.games.dmm.com",
+      "play.games.dmm.co.jp",
       "pc-play.games.dmm.com",
       "pc-play.games.dmm.co.jp",
       "osapi.dmm.com",
+      "osapi.dmm.co.jp",
       "netgame-api.dmm.com",
       "netgame-api.dmm.co.jp",
   };

@@ -13,7 +13,7 @@ namespace {
 struct SavedWindowPlacement {
   DWORD style = 0;
   DWORD ex_style = 0;
-  RECT rect{};
+  WINDOWPLACEMENT placement{};
   bool is_fullscreen = false;
 };
 
@@ -102,6 +102,10 @@ void resize_window_client_area(CefWindowHandle handle,
     if (target_h > max_h) target_h = max_h;
   }
 
+  if (IsZoomed(root)) {
+    ShowWindow(root, SW_RESTORE);
+  }
+
   SetWindowPos(root, nullptr, 0, 0, target_w, target_h,
                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 #else
@@ -119,15 +123,18 @@ void toggle_window_fullscreen(CefWindowHandle handle) {
   if (!state.is_fullscreen) {
     state.style = static_cast<DWORD>(GetWindowLongPtrW(root, GWL_STYLE));
     state.ex_style = static_cast<DWORD>(GetWindowLongPtrW(root, GWL_EXSTYLE));
-    GetWindowRect(root, &state.rect);
+    state.placement.length = sizeof(WINDOWPLACEMENT);
+    GetWindowPlacement(root, &state.placement);
     state.is_fullscreen = true;
 
     HMONITOR mon = MonitorFromWindow(root, MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi{};
     mi.cbSize = sizeof(mi);
     if (GetMonitorInfoW(mon, &mi)) {
-      SetWindowLongPtrW(root, GWL_STYLE,
-                        state.style & ~(WS_CAPTION | WS_THICKFRAME));
+      SetWindowLongPtrW(
+          root, GWL_STYLE,
+          state.style & ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX |
+                          WS_MAXIMIZEBOX | WS_SYSMENU | WS_MAXIMIZE));
       SetWindowLongPtrW(
           root, GWL_EXSTYLE,
           state.ex_style & ~(WS_EX_DLGMODALFRAME | WS_EX_WINDOWEDGE |
@@ -135,16 +142,16 @@ void toggle_window_fullscreen(CefWindowHandle handle) {
       SetWindowPos(root, HWND_TOP, mi.rcMonitor.left, mi.rcMonitor.top,
                    mi.rcMonitor.right - mi.rcMonitor.left,
                    mi.rcMonitor.bottom - mi.rcMonitor.top,
-                   SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+                   SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
     }
   } else {
     state.is_fullscreen = false;
     SetWindowLongPtrW(root, GWL_STYLE, state.style);
     SetWindowLongPtrW(root, GWL_EXSTYLE, state.ex_style);
-    SetWindowPos(root, nullptr, state.rect.left, state.rect.top,
-                 state.rect.right - state.rect.left,
-                 state.rect.bottom - state.rect.top,
-                 SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+    SetWindowPlacement(root, &state.placement);
+    SetWindowPos(root, nullptr, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                     SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
   }
 #else
   (void)handle;

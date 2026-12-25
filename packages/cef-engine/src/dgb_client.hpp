@@ -116,8 +116,12 @@ class DgbClient : public CefClient,
  private:
   void trigger_screenshot(CefRefPtr<CefBrowser> browser);
   void show_osd_toast(CefRefPtr<CefBrowser> browser, const std::string& message);
+  void broadcast_js(CefRefPtr<CefBrowser> browser, const std::string& script);
 
   bool strip_shell_;
+  bool strip_shell_active_;
+  bool fill_mode_ = false;
+  bool fullscreen_ = false;
   std::string cookies_export_path_;
   std::string screenshots_dir_;
   bool muted_by_default_;

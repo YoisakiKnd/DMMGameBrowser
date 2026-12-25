@@ -24,17 +24,17 @@ void handle_termination_signal(int /*sig*/) {
 int main(int argc, char* argv[]) {
   CefMainArgs main_args(argc, argv);
 
+  const auto opts = dgb::cef::parse_launch_options(argc, argv);
+  CefRefPtr<dgb::cef::DgbApp> app(new dgb::cef::DgbApp(opts));
+
   // Sub-processes (Renderer / GPU / Utility) execute and exit here.
-  const int exit_code = CefExecuteProcess(main_args, nullptr, nullptr);
+  const int exit_code = CefExecuteProcess(main_args, app.get(), nullptr);
   if (exit_code >= 0) {
     return exit_code;
   }
 
   std::signal(SIGINT, handle_termination_signal);
   std::signal(SIGTERM, handle_termination_signal);
-
-  const auto opts = dgb::cef::parse_launch_options(argc, argv);
-  CefRefPtr<dgb::cef::DgbApp> app(new dgb::cef::DgbApp(opts));
 
   CefSettings settings;
   settings.no_sandbox = true;
