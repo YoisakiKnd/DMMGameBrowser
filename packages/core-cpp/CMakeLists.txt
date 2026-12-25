@@ -1,6 +1,7 @@
 set(DGB_CORE_SOURCES
   src/ad_blocker.cpp
   src/cookie_policy.cpp
+  src/process_monitor.cpp
   src/storage_manager.cpp
   src/c_api.cpp
 )
@@ -21,6 +22,8 @@ target_compile_definitions(dgb_core PRIVATE DGB_BUILDING_SHARED=1)
 if(WIN32)
   # Always emit dgb_core.dll (without lib prefix even under MinGW)
   set_target_properties(dgb_core PROPERTIES PREFIX "")
+  target_link_libraries(dgb_core PRIVATE psapi)
+  target_link_libraries(dgb_core_static PUBLIC psapi)
   if(MINGW)
     target_link_options(dgb_core PRIVATE -static-libgcc -static-libstdc++)
   endif()

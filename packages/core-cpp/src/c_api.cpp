@@ -2,6 +2,7 @@
 
 #include "dgb/ad_blocker.hpp"
 #include "dgb/cookie_policy.hpp"
+#include "dgb/process_monitor.hpp"
 #include "dgb/storage_manager.hpp"
 
 struct DgbEngine {
@@ -46,6 +47,14 @@ int64_t dgb_get_profile_dir_size(const char* profile_path) {
 int64_t dgb_clear_http_cache(const char* profile_path) {
   if (!profile_path) return -1;
   return dgb::StorageManager::clear_transient_caches(profile_path);
+}
+
+int64_t dgb_get_process_tree_rss_kb(int64_t root_pid, int32_t* out_process_count) {
+  const auto res = dgb::sample_process_tree_native(root_pid);
+  if (out_process_count) {
+    *out_process_count = res.process_count;
+  }
+  return res.total_rss_kb;
 }
 
 }  // extern "C"

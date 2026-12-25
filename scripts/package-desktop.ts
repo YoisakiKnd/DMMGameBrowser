@@ -73,6 +73,7 @@ ${launchHint}
 - Cmd/Ctrl + Shift + T : 窗口置顶开关
 - Cmd/Ctrl + Shift + H : 老板键（立即隐藏窗口并静音）
 - Cmd/Ctrl + Shift + S : 无损 PNG 游戏画面截图
+- Cmd/Ctrl + Shift + D : 切换纯净脱壳模式 / 完整 DMM 网页（氪金或看公告时用）
 - F5 / Cmd/Ctrl + R    : 刷新游戏
 
 【独立桌面窗口】

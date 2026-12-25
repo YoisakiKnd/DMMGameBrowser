@@ -134,6 +134,7 @@ export class CefProcessManager {
 
     const child = spawn(binPath, args, {
       stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
     });
 
     const pid = child.pid;

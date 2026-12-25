@@ -49,6 +49,13 @@ DGB_API int64_t dgb_get_profile_dir_size(const char* profile_path);
  */
 DGB_API int64_t dgb_clear_http_cache(const char* profile_path);
 
+/**
+ * Samples total resident/working-set memory in KiB for root_pid and all its
+ * descendant processes using native OS APIs (zero subprocesses, zero console
+ * popups on Windows). Returns total KiB, or -1 if unavailable.
+ */
+DGB_API int64_t dgb_get_process_tree_rss_kb(int64_t root_pid, int32_t* out_process_count);
+
 #ifdef __cplusplus
 }
 #endif

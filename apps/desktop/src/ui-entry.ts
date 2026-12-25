@@ -177,7 +177,7 @@ async function runWithServer(
           "--dgb-width=1180",
           "--dgb-height=780",
         ],
-        { stdio: "ignore" }
+        { stdio: "ignore", windowsHide: true }
       );
       uiWindowChild.once("exit", () => {
         void shutdown();

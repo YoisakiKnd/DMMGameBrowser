@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { NativeCore } from "./ffi/core";
 
 export interface ProcessMemInfo {
   pid: number;
@@ -33,60 +34,13 @@ function classifyRole(cmd: string): string {
 /** Collects rootPid and all descendant PIDs on macOS/Linux/Windows. */
 export function sampleProcessTree(rootPid: number): TreeMemorySnapshot {
   if (process.platform === "win32") {
-    const ps = spawnSync(
-      "powershell",
-      [
-        "-NoProfile",
-        "-Command",
-        "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,WorkingSetSize,CommandLine | ConvertTo-Json -Compress",
-      ],
-      { encoding: "utf8", timeout: 4000 }
-    );
-    if (ps.status === 0 && ps.stdout.trim()) {
-      try {
-        const parsed = JSON.parse(ps.stdout) as
-          | Array<{ ProcessId: number; ParentProcessId: number; WorkingSetSize: number; CommandLine: string | null }>
-          | { ProcessId: number; ParentProcessId: number; WorkingSetSize: number; CommandLine: string | null };
-        const rows = Array.isArray(parsed) ? parsed : [parsed];
-        const included = new Set<number>([rootPid]);
-        let added = true;
-        while (added) {
-          added = false;
-          for (const r of rows) {
-            if (included.has(r.ParentProcessId) && !included.has(r.ProcessId)) {
-              included.add(r.ProcessId);
-              added = true;
-            }
-          }
-        }
-        const tree: ProcessMemInfo[] = rows
-          .filter((r) => included.has(r.ProcessId))
-          .map((r) => ({
-            pid: r.ProcessId,
-            ppid: r.ParentProcessId,
-            rssKb: Math.round((r.WorkingSetSize ?? 0) / 1024),
-            cpuPct: 0,
-            command: r.CommandLine ?? "",
-            role: classifyRole(r.CommandLine ?? ""),
-          }));
-        const totalRssKb = tree.reduce((acc, p) => acc + p.rssKb, 0);
-        return {
-          timestamp: Date.now(),
-          rootPid,
-          processCount: tree.length,
-          totalRssMb: Number((totalRssKb / 1024).toFixed(1)),
-          totalFootprintMb: null,
-          processes: tree,
-        };
-      } catch {
-        // Fallback below
-      }
-    }
+    // Use native Win32 C++ API via bun:ffi — zero subprocesses, zero flashing console windows!
+    const native = NativeCore.sampleProcessTreeNative(rootPid);
     return {
       timestamp: Date.now(),
       rootPid,
-      processCount: 1,
-      totalRssMb: 0,
+      processCount: native?.processCount ?? 1,
+      totalRssMb: native ? Number((native.totalRssKb / 1024).toFixed(1)) : 0,
       totalFootprintMb: null,
       processes: [],
     };

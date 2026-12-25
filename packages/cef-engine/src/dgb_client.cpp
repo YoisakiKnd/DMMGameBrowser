@@ -22,64 +22,305 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr const char* kDmmStripScript = R"JS(
+constexpr const char* kDmmOuterStripScript = R"JS(
 (() => {
-  if (window.__DGB_SHELL_STRIPPED__) return;
-  window.__DGB_SHELL_STRIPPED__ = true;
+  if (window.__DGB_OUTER_STRIP_INIT__) {
+    if (typeof window.__DGB_APPLY_STRIP__ === 'function') window.__DGB_APPLY_STRIP__();
+    return;
+  }
+  window.__DGB_OUTER_STRIP_INIT__ = true;
+  window.__DGB_STRIP_ENABLED__ = true;
 
-  const host = location.hostname || '';
+  const host = (location.hostname || '').toLowerCase();
   if (!host.endsWith('dmm.co.jp') && !host.endsWith('dmm.com')) return;
 
-  const style = document.createElement('style');
-  style.id = 'dgb-strip-style';
-  style.textContent = `
-    html, body {
-      margin: 0 !important;
-      padding: 0 !important;
-      background: #0b0c10 !important;
-    }
-    #dmm-ntgnavi-renew, .dmm-ntgnavi, .ntg-header, .ntg-footer,
-    .area-naviapp, .area-pickupgame, .area-recommend,
-    [class*="banner"], [id*="banner"], [class*="ad-"], [id*="ad-"] {
-      display: none !important;
-      visibility: hidden !important;
-      height: 0 !important;
-      overflow: hidden !important;
-    }
-    iframe#game_frame, iframe[src*="osapi.dmm.com"], iframe[name="game_frame"] {
-      position: fixed !important;
-      inset: 0 !important;
-      margin: auto !important;
-      border: 0 !important;
-      z-index: 2147483647 !important;
-      background: #000 !important;
-    }
-  `;
-  (document.head || document.documentElement).appendChild(style);
+  const STYLE_ID = '__dgb_outer_strip_css__';
+  let reportedSize = null;
 
-  const fitGameFrame = () => {
-    const frame =
+  const ensureStyle = () => {
+    if (document.getElementById(STYLE_ID)) return;
+    const style = document.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = `
+      html.dgb-immersive,
+      html.dgb-immersive body {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        min-width: 0 !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+        background: #000000 !important;
+      }
+      html.dgb-immersive [data-dgb-hide="1"] {
+        display: none !important;
+        visibility: hidden !important;
+      }
+      html.dgb-immersive [data-dgb-keep="1"] {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: transparent !important;
+        border: 0 !important;
+        min-width: 0 !important;
+        min-height: 0 !important;
+      }
+      html.dgb-immersive iframe[data-dgb-game-frame="1"] {
+        position: fixed !important;
+        left: 50% !important;
+        top: 50% !important;
+        right: auto !important;
+        bottom: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: #000000 !important;
+        z-index: 2147483640 !important;
+        transform-origin: center center !important;
+        display: block !important;
+        visibility: visible !important;
+      }
+    `;
+    (document.head || document.documentElement).appendChild(style);
+  };
+
+  const findGameFrame = () => {
+    const direct =
       document.querySelector('iframe#game_frame') ||
-      document.querySelector('iframe[src*="osapi.dmm.com"]') ||
-      document.querySelector('iframe[name="game_frame"]');
-    if (!frame) return;
-    document.documentElement.style.overflow = 'hidden';
-    document.body.style.overflow = 'hidden';
-    const nativeW = Number(frame.getAttribute('width')) || frame.clientWidth || 1280;
-    const nativeH = Number(frame.getAttribute('height')) || frame.clientHeight || 720;
+      document.querySelector('iframe[name="game_frame"]') ||
+      document.querySelector('iframe[src*="osapi.dmm.com"]');
+    if (direct) return direct;
+
+    // Fallback: largest visible iframe (> 500x300) on a play page
+    if (!location.pathname.includes('/play/') && !location.pathname.includes('/game/')) {
+      return null;
+    }
+    let best = null;
+    let bestArea = 0;
+    for (const f of document.querySelectorAll('iframe')) {
+      const w = Number(f.getAttribute('width')) || f.clientWidth || 0;
+      const h = Number(f.getAttribute('height')) || f.clientHeight || 0;
+      if (w >= 500 && h >= 300 && w * h > bestArea) {
+        best = f;
+        bestArea = w * h;
+      }
+    }
+    return best;
+  };
+
+  const clearMarkers = () => {
+    document.documentElement.classList.remove('dgb-immersive');
+    document.querySelectorAll('[data-dgb-hide]').forEach((el) => el.removeAttribute('data-dgb-hide'));
+    document.querySelectorAll('[data-dgb-keep]').forEach((el) => el.removeAttribute('data-dgb-keep'));
+    document.querySelectorAll('[data-dgb-game-frame]').forEach((el) => {
+      el.removeAttribute('data-dgb-game-frame');
+      el.style.width = '';
+      el.style.height = '';
+      el.style.transform = '';
+    });
+  };
+
+  const applyStrip = () => {
+    if (!window.__DGB_STRIP_ENABLED__) {
+      clearMarkers();
+      return;
+    }
+
+    const frame = findGameFrame();
+    if (!frame || !document.body) return;
+
+    ensureStyle();
+    document.documentElement.classList.add('dgb-immersive');
+    frame.setAttribute('data-dgb-game-frame', '1');
+
+    // Mark ancestor chain to keep and hide every sibling (strips DMM navbar, sidebars, env text, footers)
+    let cur = frame;
+    while (cur && cur !== document.body && cur.parentElement) {
+      const parent = cur.parentElement;
+      if (parent !== document.body) {
+        parent.setAttribute('data-dgb-keep', '1');
+      }
+      for (const sibling of parent.children) {
+        if (sibling !== cur && sibling.id !== '__dgb_osd_toast__') {
+          sibling.setAttribute('data-dgb-hide', '1');
+        }
+      }
+      cur = parent;
+    }
+
+    let nativeW = reportedSize?.width || Number(frame.getAttribute('width')) || frame.clientWidth || 1200;
+    let nativeH = reportedSize?.height || Number(frame.getAttribute('height')) || frame.clientHeight || 720;
+
+    // KanColle & classic DMM 1200x720 games often wrap an oversized iframe height (e.g. 900-1000px)
+    // for bottom buttons/whitespace; default to 1200x720 until inner frame reports exact canvas size.
+    if (!reportedSize && (location.href.includes('kancolle') || (nativeW === 1200 && nativeH > 760))) {
+      nativeW = 1200;
+      nativeH = 720;
+    }
+
     const scale = Math.min(window.innerWidth / nativeW, window.innerHeight / nativeH);
     frame.style.width = nativeW + 'px';
     frame.style.height = nativeH + 'px';
-    frame.style.transformOrigin = 'center center';
-    frame.style.transform = 'scale(' + scale.toFixed(4) + ')';
+    frame.style.transform = 'translate(-50%, -50%) scale(' + scale.toFixed(5) + ')';
   };
 
-  window.addEventListener('resize', fitGameFrame, { passive: true });
-  new MutationObserver(fitGameFrame).observe(document.documentElement, {
+  window.__DGB_APPLY_STRIP__ = applyStrip;
+  window.__DGB_TOGGLE_STRIP__ = () => {
+    window.__DGB_STRIP_ENABLED__ = !window.__DGB_STRIP_ENABLED__;
+    applyStrip();
+    const frame = findGameFrame();
+    if (frame && frame.contentWindow) {
+      try {
+        frame.contentWindow.postMessage({ __dgbSetStrip: window.__DGB_STRIP_ENABLED__ }, '*');
+      } catch {}
+    }
+    return window.__DGB_STRIP_ENABLED__;
+  };
+
+  window.addEventListener('message', (ev) => {
+    const data = ev.data;
+    if (data && data.__dgbGameSize && Number(data.width) >= 320 && Number(data.height) >= 240) {
+      reportedSize = { width: Math.round(Number(data.width)), height: Math.round(Number(data.height)) };
+      applyStrip();
+    }
+  });
+
+  window.addEventListener('resize', applyStrip, { passive: true });
+  new MutationObserver(applyStrip).observe(document.documentElement, {
     childList: true,
     subtree: true,
   });
-  fitGameFrame();
+  applyStrip();
+})();
+)JS";
+
+constexpr const char* kDmmInnerStripScript = R"JS(
+(() => {
+  if (window.__DGB_INNER_STRIP_INIT__) return;
+  window.__DGB_INNER_STRIP_INIT__ = true;
+  let enabled = true;
+
+  const STYLE_ID = '__dgb_inner_strip_css__';
+  const ensureStyle = () => {
+    if (document.getElementById(STYLE_ID)) return;
+    const style = document.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = `
+      html.dgb-inner-clean,
+      html.dgb-inner-clean body {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        overflow: hidden !important;
+        background: #000000 !important;
+      }
+      html.dgb-inner-clean [data-dgb-inner-hide="1"] {
+        display: none !important;
+        visibility: hidden !important;
+        height: 0 !important;
+      }
+      html.dgb-inner-clean [data-dgb-inner-keep="1"] {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #000000 !important;
+        border: 0 !important;
+      }
+      html.dgb-inner-clean [data-dgb-inner-target="1"] {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: #000000 !important;
+        display: block !important;
+      }
+    `;
+    (document.head || document.documentElement).appendChild(style);
+  };
+
+  const findInnerTarget = () => {
+    const specific =
+      document.querySelector('iframe#htmlWrap') ||
+      document.querySelector('iframe[src*="kcs2"]') ||
+      document.querySelector('#game_frame') ||
+      document.querySelector('#flashWrap iframe') ||
+      document.querySelector('#htmlWrap');
+    if (specific) return specific;
+
+    let best = null;
+    let bestArea = 0;
+    for (const el of document.querySelectorAll('iframe, canvas')) {
+      const rect = el.getBoundingClientRect();
+      const w = Number(el.getAttribute('width')) || rect.width || 0;
+      const h = Number(el.getAttribute('height')) || rect.height || 0;
+      if (w >= 480 && h >= 300 && w * h > bestArea) {
+        best = el;
+        bestArea = w * h;
+      }
+    }
+    return best;
+  };
+
+  const clearInner = () => {
+    document.documentElement.classList.remove('dgb-inner-clean');
+    document.querySelectorAll('[data-dgb-inner-hide]').forEach((el) => el.removeAttribute('data-dgb-inner-hide'));
+    document.querySelectorAll('[data-dgb-inner-keep]').forEach((el) => el.removeAttribute('data-dgb-inner-keep'));
+    document.querySelectorAll('[data-dgb-inner-target]').forEach((el) => el.removeAttribute('data-dgb-inner-target'));
+  };
+
+  const applyInner = () => {
+    if (!enabled) {
+      clearInner();
+      return;
+    }
+    const target = findInnerTarget();
+    if (!target || !document.body) return;
+
+    ensureStyle();
+    document.documentElement.classList.add('dgb-inner-clean');
+    target.setAttribute('data-dgb-inner-target', '1');
+
+    // Keep ancestor chain of the actual game canvas/iframe and hide spacing_top + bottom bar + whitespace
+    let cur = target;
+    while (cur && cur !== document.body && cur.parentElement) {
+      const parent = cur.parentElement;
+      if (parent !== document.body) {
+        parent.setAttribute('data-dgb-inner-keep', '1');
+      }
+      for (const sibling of parent.children) {
+        if (sibling !== cur) {
+          sibling.setAttribute('data-dgb-inner-hide', '1');
+        }
+      }
+      cur = parent;
+    }
+
+    const rect = target.getBoundingClientRect();
+    const w = Number(target.getAttribute('width')) || Math.round(rect.width) || 1200;
+    const h = Number(target.getAttribute('height')) || Math.round(rect.height) || 720;
+    if (w >= 480 && h >= 300) {
+      try {
+        window.top.postMessage({ __dgbGameSize: true, width: w, height: h }, '*');
+      } catch {}
+    }
+  };
+
+  window.addEventListener('message', (ev) => {
+    if (ev.data && typeof ev.data.__dgbSetStrip === 'boolean') {
+      enabled = ev.data.__dgbSetStrip;
+      applyInner();
+    }
+  });
+
+  new MutationObserver(applyInner).observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+  });
+  applyInner();
+  setTimeout(applyInner, 800);
+  setTimeout(applyInner, 2200);
 })();
 )JS";
 
@@ -230,6 +471,17 @@ bool DgbClient::OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
     return true;
   }
 
+  // Cmd/Ctrl + Shift + D: Toggle immersive shell-stripping on/off (useful for DMM top-up / notices)
+  if (primary && shift && vk == 'D') {
+    if (auto frame = browser->GetMainFrame()) {
+      frame->ExecuteJavaScript(
+          "if (typeof window.__DGB_TOGGLE_STRIP__ === 'function') window.__DGB_TOGGLE_STRIP__();",
+          "", 0);
+    }
+    show_osd_toast(browser, "Toggled Clean Game Mode (Cmd/Ctrl+Shift+D)");
+    return true;
+  }
+
   return false;
 }
 
@@ -373,17 +625,26 @@ void DgbClient::OnLoadEnd(CefRefPtr<CefBrowser> /*browser*/,
                           CefRefPtr<CefFrame> frame,
                           int httpStatusCode) {
   CEF_REQUIRE_UI_THREAD();
-  if (!frame->IsMain()) return;
+  if (!frame) return;
   const std::string url = frame->GetURL().ToString();
-  std::fprintf(stdout,
-               "[DGB-CEF] Main frame loaded (status=%d, blocked=%lld): %s\n",
-               httpStatusCode,
-               static_cast<long long>(blocked_count_.load()),
-               url.c_str());
-  std::fflush(stdout);
 
-  if (strip_shell_) {
-    frame->ExecuteJavaScript(kDmmStripScript, url, 0);
+  if (frame->IsMain()) {
+    std::fprintf(stdout,
+                 "[DGB-CEF] Main frame loaded (status=%d, blocked=%lld): %s\n",
+                 httpStatusCode,
+                 static_cast<long long>(blocked_count_.load()),
+                 url.c_str());
+    std::fflush(stdout);
+
+    if (strip_shell_) {
+      frame->ExecuteJavaScript(kDmmOuterStripScript, url, 0);
+    }
+    return;
+  }
+
+  // Sub-frame cleanup (e.g. osapi.dmm.com wrapper inside KanColle & other DMM games)
+  if (strip_shell_ && url.find("osapi.dmm.com") != std::string::npos) {
+    frame->ExecuteJavaScript(kDmmInnerStripScript, url, 0);
   }
 }
 

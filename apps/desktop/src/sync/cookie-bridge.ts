@@ -109,6 +109,7 @@ function runCefCookieBatch(
 
     const child = spawn(cefBinaryPath, args, {
       stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
     });
 
     let stdout = "";

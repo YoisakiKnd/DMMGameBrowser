@@ -79,6 +79,10 @@ const lib = dlopen(libPath, {
     args: [FFIType.ptr],
     returns: FFIType.i64,
   },
+  dgb_get_process_tree_rss_kb: {
+    args: [FFIType.i64, FFIType.ptr],
+    returns: FFIType.i64,
+  },
 });
 
 export class NativeCore {
@@ -98,6 +102,22 @@ export class NativeCore {
 
   static get libraryPath(): string {
     return libPath;
+  }
+
+  /** Zero-subprocess native process tree memory sampler (used on Windows to prevent console popups). */
+  static sampleProcessTreeNative(rootPid: number): {
+    processCount: number;
+    totalRssKb: number;
+  } | null {
+    const countBuf = new Int32Array(1);
+    const totalKb = Number(
+      lib.symbols.dgb_get_process_tree_rss_kb(BigInt(rootPid), countBuf)
+    );
+    if (totalKb < 0) return null;
+    return {
+      processCount: countBuf[0] ?? 1,
+      totalRssKb: totalKb,
+    };
   }
 
   addBlockDomain(domain: string): boolean {
