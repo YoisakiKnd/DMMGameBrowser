@@ -6,6 +6,8 @@ if(NOT DEFINED CEF_ROOT)
   message(FATAL_ERROR "CEF_ROOT must point to a minimal or custom-built CEF distribution.")
 endif()
 
+file(TO_CMAKE_PATH "${CEF_ROOT}" CEF_ROOT)
+
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64|ARM64")
   set(PROJECT_ARCH "arm64")
 else()

@@ -4,12 +4,19 @@
 #include "dgb_app.hpp"
 #include "include/cef_app.h"
 #include "include/cef_task.h"
-#include "include/wrapper/cef_closure_task.h"
 
 namespace {
 
+class QuitMessageLoopTask : public CefTask {
+ public:
+  void Execute() override { CefQuitMessageLoop(); }
+
+ private:
+  IMPLEMENT_REFCOUNTING(QuitMessageLoopTask);
+};
+
 void handle_termination_signal(int /*sig*/) {
-  CefPostTask(TID_UI, base::BindOnce([]() { CefQuitMessageLoop(); }));
+  CefPostTask(TID_UI, new QuitMessageLoopTask());
 }
 
 }  // namespace

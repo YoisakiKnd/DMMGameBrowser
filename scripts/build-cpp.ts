@@ -49,7 +49,8 @@ if (process.platform === "win32" && (withCef || process.env.VCINSTALLDIR)) {
 if (withCef) {
   configureArgs.push("-DDGB_BUILD_CEF_ENGINE=ON");
   if (!process.env.CEF_ROOT && existsSync("third_party/cef/CMakeLists.txt")) {
-    configureArgs.push(`-DCEF_ROOT=${process.cwd()}/third_party/cef`);
+    const posixCwd = process.cwd().replace(/\\/g, "/");
+    configureArgs.push(`-DCEF_ROOT=${posixCwd}/third_party/cef`);
   }
 }
 
