@@ -1,5 +1,6 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import embeddedUiHtml from "../ui/index.html" with { type: "text" };
 import { NativeCore } from "../ffi/core";
 import { DmmSplitProxy, type SplitProxyStats } from "../proxy/split-proxy";
 import {
@@ -36,6 +37,7 @@ export interface LauncherStateResponse {
 
 export interface LauncherServerOptions {
   repoRoot: string;
+  dataRoot?: string;
   dbPath?: string;
   port?: number;
   autoStartProxy?: boolean;
@@ -53,8 +55,9 @@ export class DesktopLauncherServer {
 
   constructor(private readonly opts: LauncherServerOptions) {
     this.core = new NativeCore();
-    const dbPath = opts.dbPath ?? resolve(opts.repoRoot, ".dgb-data/dgb.sqlite");
-    this.store = new DesktopStore(dbPath, opts.repoRoot);
+    const dataRoot = opts.dataRoot ?? resolve(opts.repoRoot, ".dgb-data");
+    const dbPath = opts.dbPath ?? resolve(dataRoot, "dgb.sqlite");
+    this.store = new DesktopStore(dbPath, dataRoot);
     this.proxy = new DmmSplitProxy(this.store.getSettings().proxy, this.core);
     this.cef = new CefProcessManager(opts.repoRoot);
     this.sync = new DesktopSyncService(this.store, this.cef);
@@ -182,7 +185,10 @@ export class DesktopLauncherServer {
 
     try {
       if (method === "GET" && (path === "/" || path === "/index.html")) {
-        const html = readFileSync(this.uiHtmlPath, "utf8");
+        // In dev mode, read from disk for live reload; in compiled binary, use embedded HTML.
+        const html = existsSync(this.uiHtmlPath)
+          ? readFileSync(this.uiHtmlPath, "utf8")
+          : embeddedUiHtml;
         return new Response(html, {
           headers: { "Content-Type": "text/html; charset=utf-8" },
         });

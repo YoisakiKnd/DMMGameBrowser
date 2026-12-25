@@ -1,0 +1,226 @@
+import {
+  chmodSync,
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { createHash } from "node:crypto";
+import { join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+
+const ROOT = resolve(import.meta.dir, "..");
+
+function getArg(flag: string): string | undefined {
+  const idx = process.argv.indexOf(flag);
+  if (idx !== -1 && process.argv[idx + 1]) return process.argv[idx + 1];
+  const prefix = `${flag}=`;
+  const found = process.argv.find((a) => a.startsWith(prefix));
+  return found ? found.slice(prefix.length) : undefined;
+}
+
+function runChecked(cmd: string, args: string[], cwd = ROOT) {
+  const res = spawnSync(cmd, args, { stdio: "inherit", cwd });
+  if (res.status !== 0) {
+    throw new Error(`Command failed (${res.status}): ${cmd} ${args.join(" ")}`);
+  }
+}
+
+function platformTag(): string {
+  if (process.platform === "darwin") return `macos-${process.arch}`;
+  if (process.platform === "win32") return `windows-${process.arch}`;
+  return `linux-${process.arch}`;
+}
+
+function findFirstExisting(paths: string[], label: string): string {
+  for (const p of paths) {
+    if (existsSync(p)) return p;
+  }
+  throw new Error(`Could not locate ${label}. Checked:\n${paths.join("\n")}`);
+}
+
+function sha256File(filePath: string): string {
+  const hash = createHash("sha256");
+  hash.update(readFileSync(filePath));
+  return hash.digest("hex");
+}
+
+function buildQuickStartReadme(version: string, plat: string): string {
+  const launchHint =
+    process.platform === "darwin"
+      ? `双击「启动 DMMGameBrowser.command」（首次打开若遇系统安全提示，右键 -> 打开），或在终端运行：\n  ./dgb-launcher`
+      : process.platform === "win32"
+        ? `直接双击「DMMGameBrowserLauncher.exe」即可启动（会自动弹出 WinUI 3 游戏库控制台）。`
+        : `在终端运行：\n  ./dgb-launcher`;
+
+  return `DMMGameBrowser ${version} (${plat}) — 预发布自包含绿色版
+================================================================
+
+本压缩包已内置完整运行环境（无需安装 Bun、Node.js 或 Chrome）：
+- 单文件 WinUI 3 游戏库与分流代理启动器（空载内存约 ~12 MB）
+- C++20 共享核心（广告拦截、Cookie 白名单、隔离目录安全清理）
+- 独立打包的 CEF Alloy 浏览器内核（位于 runtime/ 目录）
+
+【如何启动】
+${launchHint}
+
+【游戏窗口快捷键】
+- Cmd/Ctrl + M         : 一键静音 / 取消静音
+- Cmd/Ctrl + Shift + T : 窗口置顶开关
+- Cmd/Ctrl + Shift + H : 老板键（立即隐藏窗口并静音）
+- Cmd/Ctrl + Shift + S : 无损 PNG 游戏画面截图
+- F5 / Cmd/Ctrl + R    : 刷新游戏
+
+【数据隔离与便携模式】
+- 默认将游戏资源（IndexedDB / Cache / Cookies）存放在系统独立应用数据目录，绝不污染日常浏览器；
+  可在左侧「设置」页随时修改为任意外置硬盘或自定义目录。
+- 如需完全便携模式（把数据存在本文件夹内的 data/ 目录），只需在本目录新建一个空文件 portable.txt 即可。
+
+【分流代理与多端加密同步】
+- 在左侧「设置」可开启内置 DMM/FANZA 域名分流代理（支持 http:// 与 socks5:// 上游日区代理）。
+- 在左侧「同步与 Cookie」可使用 PBKDF2 + AES-256-GCM 端到端加密同步配置与 HttpOnly 登录态，
+  支持 WebDAV（坚果云/Alist/Nextcloud）或本地云盘文件（iCloud Drive/OneDrive/Syncthing），
+  也支持直接粘贴 Chrome 扩展（Cookie-Editor）导出的 JSON 一键导入。
+`;
+}
+
+function main() {
+  const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
+    version: string;
+  };
+  const version = getArg("--version") ?? `v${pkg.version}`;
+  const outDir = resolve(getArg("--out-dir") ?? join(ROOT, "dist"));
+  const plat = platformTag();
+  const bundleName = `DMMGameBrowser-${version}-${plat}`;
+  const stageDir = join(outDir, bundleName);
+  const runtimeDir = join(stageDir, "runtime");
+
+  console.log(`[package] Building standalone bundle: ${bundleName}`);
+
+  rmSync(stageDir, { recursive: true, force: true });
+  mkdirSync(runtimeDir, { recursive: true });
+
+  // 1. Compile standalone launcher binary with embedded WinUI 3 HTML (zero Bun runtime needed by user)
+  const launcherExeName =
+    process.platform === "win32" ? "DMMGameBrowserLauncher.exe" : "dgb-launcher";
+  const launcherOut = join(stageDir, launcherExeName);
+  console.log(`[package] Compiling standalone launcher -> ${launcherExeName}`);
+  runChecked("bun", [
+    "build",
+    "--compile",
+    "--minify",
+    join(ROOT, "apps/desktop/src/ui-entry.ts"),
+    "--outfile",
+    launcherOut,
+  ]);
+
+  // 2. Copy C++20 shared core library next to the launcher
+  const coreLibSrc =
+    process.platform === "darwin"
+      ? findFirstExisting(
+          [join(ROOT, "build/packages/core-cpp/libdgb_core.dylib")],
+          "libdgb_core.dylib"
+        )
+      : process.platform === "win32"
+        ? findFirstExisting(
+            [
+              join(ROOT, "build/packages/core-cpp/dgb_core.dll"),
+              join(ROOT, "build/packages/core-cpp/Release/dgb_core.dll"),
+              join(ROOT, "build/packages/core-cpp/libdgb_core.dll"),
+            ],
+            "dgb_core.dll"
+          )
+        : findFirstExisting(
+            [join(ROOT, "build/packages/core-cpp/libdgb_core.so")],
+            "libdgb_core.so"
+          );
+
+  const coreLibName =
+    process.platform === "darwin"
+      ? "libdgb_core.dylib"
+      : process.platform === "win32"
+        ? "dgb_core.dll"
+        : "libdgb_core.so";
+  copyFileSync(coreLibSrc, join(stageDir, coreLibName));
+  console.log(`[package] Copied C++20 core -> ${coreLibName}`);
+
+  // 3. Copy compiled CEF Alloy browser kernel into runtime/
+  if (process.platform === "darwin") {
+    const appSrc = findFirstExisting(
+      [
+        join(ROOT, "build/packages/cef-engine/DMMGameBrowser.app"),
+        join(ROOT, "build/packages/cef-engine/Release/DMMGameBrowser.app"),
+      ],
+      "DMMGameBrowser.app"
+    );
+    const appDst = join(runtimeDir, "DMMGameBrowser.app");
+    // Preserve all macOS framework symlinks with `cp -a`
+    runChecked("cp", ["-a", appSrc, appDst]);
+
+    // Add double-click launcher helper for normal macOS users
+    const cmdFile = join(stageDir, "启动 DMMGameBrowser.command");
+    writeFileSync(
+      cmdFile,
+      `#!/bin/zsh\ncd "$(dirname "$0")"\nexec ./dgb-launcher\n`,
+      "utf8"
+    );
+    chmodSync(cmdFile, 0o755);
+  } else {
+    const cefOutDir = findFirstExisting(
+      [
+        join(ROOT, "build/packages/cef-engine/Release"),
+        join(ROOT, "build/packages/cef-engine"),
+      ],
+      "CEF Alloy Release directory"
+    );
+    if (process.platform === "linux") {
+      runChecked("cp", ["-a", `${cefOutDir}/.`, runtimeDir]);
+    } else {
+      cpSync(cefOutDir, runtimeDir, { recursive: true, force: true });
+    }
+  }
+  console.log(`[package] Embedded CEF Alloy runtime -> runtime/`);
+
+  // 4. Write user quick-start guide
+  writeFileSync(
+    join(stageDir, "README-快速使用.txt"),
+    buildQuickStartReadme(version, plat),
+    "utf8"
+  );
+
+  // 5. Create distributable archive + SHA-256 checksum
+  let archivePath: string;
+  if (process.platform === "win32") {
+    archivePath = join(outDir, `${bundleName}.zip`);
+    rmSync(archivePath, { force: true });
+    runChecked("powershell", [
+      "-NoProfile",
+      "-Command",
+      `Compress-Archive -Path '${stageDir}' -DestinationPath '${archivePath}' -CompressionLevel Optimal`,
+    ]);
+  } else {
+    archivePath = join(outDir, `${bundleName}.tar.gz`);
+    rmSync(archivePath, { force: true });
+    runChecked("tar", ["-czf", archivePath, "-C", outDir, bundleName]);
+  }
+
+  const sizeMb = (statSync(archivePath).size / (1024 * 1024)).toFixed(1);
+  const digest = sha256File(archivePath);
+  const archiveName = archivePath.split(/[\\/]/).pop()!;
+  writeFileSync(
+    join(outDir, `${archiveName}.sha256`),
+    `${digest}  ${archiveName}\n`,
+    "utf8"
+  );
+
+  console.log(`\n[package] Standalone release archive ready!`);
+  console.log(`  Folder : ${stageDir}`);
+  console.log(`  Archive: ${archivePath} (${sizeMb} MB)`);
+  console.log(`  SHA256 : ${digest}`);
+}
+
+main();

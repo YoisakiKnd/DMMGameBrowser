@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { spawn, type ChildProcess } from "node:child_process";
 import type { DesktopSettings, StoredGame } from "../store/db";
 import { sampleProcessTree, type TreeMemorySnapshot } from "../memory-bench";
@@ -28,9 +28,18 @@ export class CefProcessManager {
   constructor(private readonly repoRoot: string) {}
 
   resolveCefBinary(): string | null {
+    const envPath = process.env.DGB_CEF_BIN_PATH;
+    if (envPath && existsSync(envPath)) return envPath;
+
+    const execDir = dirname(process.execPath);
     let candidates: string[];
     if (process.platform === "darwin") {
       candidates = [
+        // Standalone packaged layout
+        resolve(execDir, "runtime/DMMGameBrowser.app/Contents/MacOS/DMMGameBrowser"),
+        resolve(execDir, "DMMGameBrowser.app/Contents/MacOS/DMMGameBrowser"),
+        resolve(execDir, "../Resources/runtime/DMMGameBrowser.app/Contents/MacOS/DMMGameBrowser"),
+        // Dev monorepo layout
         resolve(
           this.repoRoot,
           "build/packages/cef-engine/DMMGameBrowser.app/Contents/MacOS/DMMGameBrowser"
@@ -42,12 +51,20 @@ export class CefProcessManager {
       ];
     } else if (process.platform === "win32") {
       candidates = [
+        // Standalone packaged layout
+        resolve(execDir, "runtime/DMMGameBrowser.exe"),
+        resolve(execDir, "DMMGameBrowser.exe"),
+        // Dev monorepo layout
         resolve(this.repoRoot, "build/packages/cef-engine/Release/DMMGameBrowser.exe"),
         resolve(this.repoRoot, "build/packages/cef-engine/Debug/DMMGameBrowser.exe"),
         resolve(this.repoRoot, "build/packages/cef-engine/DMMGameBrowser.exe"),
       ];
     } else {
       candidates = [
+        // Standalone packaged layout
+        resolve(execDir, "runtime/DMMGameBrowser"),
+        resolve(execDir, "DMMGameBrowser"),
+        // Dev monorepo layout
         resolve(this.repoRoot, "build/packages/cef-engine/Release/DMMGameBrowser"),
         resolve(this.repoRoot, "build/packages/cef-engine/Debug/DMMGameBrowser"),
         resolve(this.repoRoot, "build/packages/cef-engine/DMMGameBrowser"),

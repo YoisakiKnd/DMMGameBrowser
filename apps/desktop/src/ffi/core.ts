@@ -1,6 +1,6 @@
 import { dlopen, FFIType, suffix, type Pointer } from "bun:ffi";
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 
 function cstr(value: string): Buffer {
   return Buffer.from(`${value}\0`, "utf8");
@@ -15,7 +15,14 @@ function resolveCoreLibPath(): string {
       ? [`dgb_core.${suffix}`, `libdgb_core.${suffix}`]
       : [`libdgb_core.${suffix}`];
 
+  const execDir = dirname(process.execPath);
   const baseDirs = [
+    // Standalone packaged binary layout (sibling of dgb-launcher / .exe)
+    execDir,
+    resolve(execDir, "lib"),
+    resolve(execDir, "../lib"),
+    resolve(execDir, "../Frameworks"),
+    // Dev monorepo layout
     resolve(import.meta.dir, "../../../../build/packages/core-cpp"),
     resolve(import.meta.dir, "../../../../build/packages/core-cpp/Release"),
     resolve(import.meta.dir, "../../../../build/packages/core-cpp/Debug"),

@@ -1,8 +1,8 @@
-import { resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { DesktopLauncherServer } from "./server/launcher-server";
-
-const ROOT = resolve(import.meta.dir, "../../..");
 
 function getArg(flag: string): string | undefined {
   const idx = process.argv.indexOf(flag);
@@ -12,19 +12,50 @@ function getArg(flag: string): string | undefined {
   return found ? found.slice(prefix.length) : undefined;
 }
 
+function resolveDefaultDataRoot(devRepoRoot: string, isStandalone: boolean): string {
+  const cliDir = getArg("--data-dir") ?? process.env.DGB_DATA_DIR;
+  if (cliDir) return resolve(cliDir);
+
+  const execDir = dirname(process.execPath);
+  // Portable mode: if a `portable.txt` marker sits next to the binary, keep data right beside it.
+  if (isStandalone && existsSync(resolve(execDir, "portable.txt"))) {
+    return resolve(execDir, "data");
+  }
+
+  if (!isStandalone) {
+    return resolve(devRepoRoot, ".dgb-data");
+  }
+
+  // Standard OS user application data directory (completely isolated from daily browsers)
+  if (process.platform === "darwin") {
+    return resolve(homedir(), "Library/Application Support/DMMGameBrowser");
+  }
+  if (process.platform === "win32") {
+    const localAppData = process.env.LOCALAPPDATA ?? resolve(homedir(), "AppData/Local");
+    return resolve(localAppData, "DMMGameBrowser");
+  }
+  const xdg = process.env.XDG_DATA_HOME ?? resolve(homedir(), ".local/share");
+  return resolve(xdg, "DMMGameBrowser");
+}
+
 async function main() {
+  const devRepoRoot = resolve(import.meta.dir, "../../..");
+  const isStandalone = !existsSync(resolve(devRepoRoot, "CMakeLists.txt"));
+  const dataRoot = resolveDefaultDataRoot(devRepoRoot, isStandalone);
+
   const port = Number(getArg("--port") ?? "18890");
   const shouldOpen = !process.argv.includes("--no-open");
 
   const launcher = new DesktopLauncherServer({
-    repoRoot: ROOT,
+    repoRoot: devRepoRoot,
+    dataRoot,
     port,
   });
 
   const { uiUrl, proxyStats } = await launcher.start();
   const rssMb = (process.memoryUsage().rss / (1024 * 1024)).toFixed(1);
 
-  console.log(`\n🎮 DMMGameBrowser Desktop Launcher ready!`);
+  console.log(`\n🎮 DMMGameBrowser Desktop Launcher ready! (${isStandalone ? "Standalone" : "Dev"})`);
   console.log(`   UI Panel     : ${uiUrl}`);
   console.log(
     `   Split Proxy  : ${
@@ -33,7 +64,9 @@ async function main() {
         : "Disabled (toggle in Settings)"
     }`
   );
+  console.log(`   Data Root    : ${dataRoot}`);
   console.log(`   Profiles Dir : ${launcher.store.getSettings().profilesRootDir}`);
+  console.log(`   CEF Runtime  : ${launcher.cef.resolveCefBinary() ?? "NOT FOUND"}`);
   console.log(`   Launcher RSS : ${rssMb} MB (zero CEF memory until a game starts)`);
   console.log(`   Press Ctrl+C to quit.\n`);
 
@@ -42,8 +75,8 @@ async function main() {
       process.platform === "darwin"
         ? "open"
         : process.platform === "win32"
-        ? "cmd"
-        : "xdg-open";
+          ? "cmd"
+          : "xdg-open";
     const openArgs =
       process.platform === "win32" ? ["/c", "start", "", uiUrl] : [uiUrl];
     try {

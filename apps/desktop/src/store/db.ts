@@ -46,10 +46,10 @@ export interface DesktopSettings {
   sync: SyncSettings;
 }
 
-export function createDefaultSettings(repoRoot: string): DesktopSettings {
+export function createDefaultSettings(dataRoot: string): DesktopSettings {
   return {
-    profilesRootDir: resolve(repoRoot, ".dgb-data/profiles"),
-    screenshotsDir: resolve(repoRoot, ".dgb-data/screenshots"),
+    profilesRootDir: resolve(dataRoot, "profiles"),
+    screenshotsDir: resolve(dataRoot, "screenshots"),
     stripShellByDefault: true,
     lowMemoryByDefault: true,
     proxy: {
@@ -66,7 +66,7 @@ export function createDefaultSettings(repoRoot: string): DesktopSettings {
       webdavUrl: "",
       webdavUsername: "",
       webdavPassword: "",
-      localSyncFilePath: resolve(repoRoot, ".dgb-data/sync.enc.json"),
+      localSyncFilePath: resolve(dataRoot, "sync.enc.json"),
       passphrase: "",
       defaultProfileId: "dmm-shared",
       deviceName: `${process.platform}-${process.arch}`,
