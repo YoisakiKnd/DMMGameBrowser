@@ -1,0 +1,39 @@
+# Build outputs
+build/
+dist/
+out/
+*.o
+*.obj
+*.dylib
+*.so
+*.dll
+*.lib
+*.a
+*.exe
+
+# Dependencies
+node_modules/
+.bun/
+
+# CEF / Chromium binaries & source checkouts
+third_party/
+cef_binary_*/
+
+# Local isolated game profiles, caches & secrets
+.dgb-data/
+profiles/
+*.enc
+.env
+.env.local
+
+# Mobile builds
+apps/mobile/ios/Pods/
+apps/mobile/ios/build/
+apps/mobile/android/.gradle/
+apps/mobile/android/app/build/
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
+compile_commands.json

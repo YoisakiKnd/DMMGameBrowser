@@ -1,0 +1,9 @@
+{
+  "name": "@dgb/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "React Native mobile shell (iOS WKWebView + Android GeckoView + C++ JSI linking packages/core-cpp)",
+  "dependencies": {
+    "@dgb/shared-ts": "workspace:*"
+  }
+}

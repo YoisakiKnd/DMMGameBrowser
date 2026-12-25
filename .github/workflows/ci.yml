@@ -1,0 +1,41 @@
+name: Core & Desktop CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  core-and-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install Ninja on Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build cmake
+
+      - name: Install Ninja on macOS
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Install Ninja on Windows
+        if: runner.os == 'Windows'
+        run: choco install ninja -y
+
+      - name: Install workspace dependencies
+        run: bun install
+
+      - name: Build C++20 shared core library
+        run: bun run build:cpp
+
+      - name: Run C++20 unit tests
+        run: bun run test:cpp
+
+      - name: Run Bun FFI, Split Proxy, SQLite & Crypto Sync tests
+        run: bun test apps/desktop/src/core.test.ts apps/desktop/src/launcher.test.ts

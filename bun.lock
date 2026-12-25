@@ -1,0 +1,34 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "dmm-game-browser",
+    },
+    "apps/desktop": {
+      "name": "@dgb/desktop",
+      "version": "0.1.0",
+      "dependencies": {
+        "@dgb/shared-ts": "workspace:*",
+      },
+    },
+    "apps/mobile": {
+      "name": "@dgb/mobile",
+      "version": "0.1.0",
+      "dependencies": {
+        "@dgb/shared-ts": "workspace:*",
+      },
+    },
+    "packages/shared-ts": {
+      "name": "@dgb/shared-ts",
+      "version": "0.1.0",
+    },
+  },
+  "packages": {
+    "@dgb/desktop": ["@dgb/desktop@workspace:apps/desktop"],
+
+    "@dgb/mobile": ["@dgb/mobile@workspace:apps/mobile"],
+
+    "@dgb/shared-ts": ["@dgb/shared-ts@workspace:packages/shared-ts"],
+  }
+}

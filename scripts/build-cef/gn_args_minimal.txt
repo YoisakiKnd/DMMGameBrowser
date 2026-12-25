@@ -1,0 +1,36 @@
+# Custom minimal CEF (Alloy Runtime) GN_DEFINES recipe for DMM/FANZA gameplay.
+# Cuts binary size & resident memory while preserving WebGL 2.0, WASM, and H.264/AAC.
+#
+# Loaded automatically by:
+#   - scripts/build-cef/build-custom-cef.ts
+#   - .github/workflows/build-custom-cef.yml
+
+is_official_build=true
+is_debug=false
+symbol_level=0
+blink_symbol_level=0
+v8_symbol_level=0
+
+# Avoid link-time OOM on 32GB hosts / CI runners while keeping fast Release builds
+use_thin_lto=false
+
+# Required for DMM/FANZA MP4/H.264 cutscenes and AAC audio playback
+proprietary_codecs=true
+ffmpeg_branding="Chrome"
+
+# Strip browser bloat unused by dedicated game windows
+enable_pdf=false
+enable_print_preview=false
+enable_basic_printing=false
+enable_extensions=false
+enable_spellcheck=false
+enable_nacl=false
+enable_webrtc=false
+enable_widevine=false
+enable_background_mode=false
+enable_reporting=false
+safe_browsing_mode=0
+use_official_google_api_keys=false
+google_api_key=""
+google_default_client_id=""
+google_default_client_secret=""

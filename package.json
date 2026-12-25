@@ -1,0 +1,24 @@
+{
+  "name": "dmm-game-browser",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Low-memory, multi-platform DMM/FANZA game browser (C++20 core + custom CEF + Bun desktop + React Native mobile)",
+  "workspaces": [
+    "packages/shared-ts",
+    "apps/desktop",
+    "apps/mobile"
+  ],
+  "scripts": {
+    "fetch:cef": "bun run scripts/fetch-cef.ts",
+    "cef:dry-run": "bun run scripts/build-cef/build-custom-cef.ts --dry-run",
+    "cef:build-custom": "bun run scripts/build-cef/build-custom-cef.ts --install",
+    "build:cpp": "bun run scripts/build-cpp.ts Release",
+    "build:cpp:debug": "bun run scripts/build-cpp.ts Debug",
+    "build:cef": "bun run scripts/build-cpp.ts Release --cef",
+    "test:cpp": "bun run scripts/build-cpp.ts test",
+    "desktop:smoke": "bun run apps/desktop/src/index.ts",
+    "desktop:launch": "bun run apps/desktop/src/launch-cef.ts",
+    "desktop:ui": "bun run apps/desktop/src/ui-entry.ts",
+    "test": "bun run build:cpp && bun run test:cpp && bun test"
+  }
+}

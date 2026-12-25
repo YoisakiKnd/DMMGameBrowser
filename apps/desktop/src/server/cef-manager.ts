@@ -1,0 +1,178 @@
+import { existsSync, mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+import { spawn, type ChildProcess } from "node:child_process";
+import type { DesktopSettings, StoredGame } from "../store/db";
+import { sampleProcessTree, type TreeMemorySnapshot } from "../memory-bench";
+
+export interface RunningGameInfo {
+  gameId: string;
+  title: string;
+  pid: number;
+  startedAt: number;
+  profileDir: string;
+  memory: TreeMemorySnapshot | null;
+}
+
+interface ActiveProcess {
+  gameId: string;
+  title: string;
+  child: ChildProcess;
+  pid: number;
+  startedAt: number;
+  profileDir: string;
+}
+
+export class CefProcessManager {
+  private readonly active = new Map<string, ActiveProcess>();
+
+  constructor(private readonly repoRoot: string) {}
+
+  resolveCefBinary(): string | null {
+    const candidates = [
+      resolve(
+        this.repoRoot,
+        "build/packages/cef-engine/DMMGameBrowser.app/Contents/MacOS/DMMGameBrowser"
+      ),
+      resolve(
+        this.repoRoot,
+        "build/packages/cef-engine/Release/DMMGameBrowser.app/Contents/MacOS/DMMGameBrowser"
+      ),
+    ];
+    for (const p of candidates) {
+      if (existsSync(p)) return p;
+    }
+    return null;
+  }
+
+  isRunning(gameId: string): boolean {
+    return this.active.has(gameId);
+  }
+
+  launchGame(
+    game: StoredGame,
+    profileDir: string,
+    settings: DesktopSettings,
+    splitProxyUrl: string | null
+  ): RunningGameInfo {
+    const existing = this.active.get(game.id);
+    if (existing) {
+      return this.toInfo(existing, false);
+    }
+
+    const binPath = this.resolveCefBinary();
+    if (!binPath) {
+      throw new Error(
+        'CEF Alloy binary not built yet. Run "bun run build:cef" first.'
+      );
+    }
+
+    mkdirSync(profileDir, { recursive: true });
+
+    const width = game.viewport?.width ?? 1280;
+    const height = game.viewport?.height ?? 760;
+    const args: string[] = [
+      `--dgb-url=${game.playUrl}`,
+      `--dgb-profile-dir=${profileDir}`,
+      `--dgb-width=${width}`,
+      `--dgb-height=${height}`,
+      `--dgb-user-agent=${settings.memoryProfile.userAgent}`,
+      `--dgb-max-cache-mb=${settings.memoryProfile.maxHttpCacheMb}`,
+      `--dgb-v8-max-heap-mb=${settings.memoryProfile.v8MaxHeapMb ?? 1024}`,
+      `--dgb-low-memory=${settings.lowMemoryByDefault ? "1" : "0"}`,
+      `--dgb-strip-shell=${settings.stripShellByDefault ? "1" : "0"}`,
+    ];
+
+    if (splitProxyUrl) {
+      args.push(`--dgb-proxy=${splitProxyUrl}`);
+    } else if (settings.proxy.enabled && settings.proxy.upstreamUrl.trim()) {
+      args.push(`--dgb-proxy=${settings.proxy.upstreamUrl.trim()}`);
+    }
+
+    const child = spawn(binPath, args, {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+
+    const pid = child.pid;
+    if (!pid) {
+      throw new Error("Failed to spawn CEF Alloy process");
+    }
+
+    child.stdout?.on("data", (chunk) => {
+      process.stdout.write(`[Game:${game.id}] ${chunk.toString()}`);
+    });
+    child.stderr?.on("data", (chunk) => {
+      const text = chunk.toString();
+      if (text.includes("[DGB-CEF]")) {
+        process.stderr.write(`[Game:${game.id}] ${text}`);
+      }
+    });
+
+    const entry: ActiveProcess = {
+      gameId: game.id,
+      title: game.title,
+      child,
+      pid,
+      startedAt: Date.now(),
+      profileDir,
+    };
+    this.active.set(game.id, entry);
+
+    child.once("exit", () => {
+      this.active.delete(game.id);
+    });
+
+    return this.toInfo(entry, false);
+  }
+
+  async stopGame(gameId: string): Promise<boolean> {
+    const entry = this.active.get(gameId);
+    if (!entry) return false;
+
+    const exited = new Promise<void>((resolveExit) => {
+      entry.child.once("exit", () => resolveExit());
+    });
+
+    entry.child.kill("SIGTERM");
+    const timeout = Bun.sleep(1500).then(() => {
+      if (this.active.has(gameId)) {
+        entry.child.kill("SIGKILL");
+      }
+    });
+
+    await Promise.race([exited, timeout]);
+    this.active.delete(gameId);
+    return true;
+  }
+
+  async stopAll(): Promise<void> {
+    const ids = [...this.active.keys()];
+    await Promise.all(ids.map((id) => this.stopGame(id)));
+  }
+
+  listRunning(sampleMemory = true): RunningGameInfo[] {
+    const out: RunningGameInfo[] = [];
+    for (const entry of this.active.values()) {
+      out.push(this.toInfo(entry, sampleMemory));
+    }
+    return out;
+  }
+
+  private toInfo(entry: ActiveProcess, sampleMemory: boolean): RunningGameInfo {
+    let memory: TreeMemorySnapshot | null = null;
+    if (sampleMemory) {
+      try {
+        memory = sampleProcessTree(entry.pid);
+      } catch {
+        memory = null;
+      }
+    }
+    return {
+      gameId: entry.gameId,
+      title: entry.title,
+      pid: entry.pid,
+      startedAt: entry.startedAt,
+      profileDir: entry.profileDir,
+      memory,
+    };
+  }
+}
