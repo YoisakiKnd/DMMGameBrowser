@@ -6,13 +6,14 @@ if(NOT DEFINED CEF_ROOT)
   message(FATAL_ERROR "CEF_ROOT must point to a minimal or custom-built CEF distribution.")
 endif()
 
-if(APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64|ARM64")
   set(PROJECT_ARCH "arm64")
-elseif(APPLE)
+else()
   set(PROJECT_ARCH "x86_64")
 endif()
 
 set(USE_SANDBOX OFF CACHE BOOL "Disable CEF sandbox for local builds" FORCE)
+set(USE_ATL OFF CACHE BOOL "Disable optional ATL dependency on Windows" FORCE)
 
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${CEF_ROOT}/cmake")
 find_package(CEF REQUIRED)
@@ -20,16 +21,23 @@ find_package(CEF REQUIRED)
 # Build CEF C++ wrapper library
 add_subdirectory(${CEF_LIBCEF_DLL_WRAPPER_PATH} libcef_dll_wrapper)
 
+set(CEF_TARGET "DMMGameBrowser")
+set(DGB_CEF_COMMON_SOURCES
+  src/cef_flags.cpp
+  src/cookie_io.cpp
+  src/dgb_app.cpp
+  src/dgb_client.cpp
+)
+
+# ==============================================================================
+# macOS (.app bundle + 5 required CEF Helper bundles)
+# ==============================================================================
 if(OS_MAC)
-  set(CEF_TARGET "DMMGameBrowser")
   set(CEF_HELPER_TARGET "DMMGameBrowser_Helper")
   set(CEF_HELPER_OUTPUT_NAME "DMMGameBrowser Helper")
 
   set(DGB_CEF_SOURCES
-    src/cef_flags.cpp
-    src/cookie_io.cpp
-    src/dgb_app.cpp
-    src/dgb_client.cpp
+    ${DGB_CEF_COMMON_SOURCES}
     src/main_mac.mm
   )
 
@@ -62,7 +70,6 @@ if(OS_MAC)
   set(CEF_FRAMEWORK_SRC "${CEF_BINARY_DIR_RELEASE}/Chromium Embedded Framework.framework")
   set(CEF_FRAMEWORK_DST "${CEF_APP}/Contents/Frameworks/Chromium Embedded Framework.framework")
 
-  # Copy CEF framework into main .app/Contents/Frameworks/
   add_custom_command(
     TARGET ${CEF_TARGET}
     POST_BUILD
@@ -72,7 +79,6 @@ if(OS_MAC)
     VERBATIM
   )
 
-  # Build all required macOS CEF Helper app bundles (Main, Alerts, GPU, Plugin, Renderer)
   foreach(_suffix_list ${CEF_HELPER_APP_SUFFIXES})
     string(REPLACE ":" ";" _suffix_list ${_suffix_list})
     list(GET _suffix_list 0 _name_suffix)
@@ -113,4 +119,65 @@ if(OS_MAC)
       VERBATIM
     )
   endforeach()
+endif()
+
+# ==============================================================================
+# Windows (single DMMGameBrowser.exe + co-located libcef.dll & Resources)
+# ==============================================================================
+if(OS_WINDOWS)
+  SET_CEF_TARGET_OUT_DIR()
+
+  add_executable(${CEF_TARGET} WIN32
+    ${DGB_CEF_COMMON_SOURCES}
+    src/main_win.cpp
+  )
+  SET_EXECUTABLE_TARGET_PROPERTIES(${CEF_TARGET})
+  add_dependencies(${CEF_TARGET} libcef_dll_wrapper dgb_core_static)
+  target_include_directories(${CEF_TARGET} PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CEF_ROOT}
+  )
+  target_link_libraries(${CEF_TARGET} PRIVATE
+    "${CEF_LIB_RELEASE}"
+    libcef_dll_wrapper
+    dgb_core_static
+    shell32.lib
+    ${CEF_STANDARD_LIBS}
+  )
+
+  COPY_FILES("${CEF_TARGET}" "${CEF_BINARY_FILES}" "${CEF_BINARY_DIR_RELEASE}" "${CEF_TARGET_OUT_DIR}")
+  COPY_FILES("${CEF_TARGET}" "${CEF_RESOURCE_FILES}" "${CEF_RESOURCE_DIR}" "${CEF_TARGET_OUT_DIR}")
+endif()
+
+# ==============================================================================
+# Linux (single DMMGameBrowser binary + $ORIGIN RPATH + libcef.so & Resources)
+# ==============================================================================
+if(OS_LINUX)
+  SET_CEF_TARGET_OUT_DIR()
+
+  add_executable(${CEF_TARGET}
+    ${DGB_CEF_COMMON_SOURCES}
+    src/main_linux.cpp
+  )
+  SET_EXECUTABLE_TARGET_PROPERTIES(${CEF_TARGET})
+  add_dependencies(${CEF_TARGET} libcef_dll_wrapper dgb_core_static)
+  target_include_directories(${CEF_TARGET} PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CEF_ROOT}
+  )
+  target_link_libraries(${CEF_TARGET} PRIVATE
+    "${CEF_LIB_RELEASE}"
+    libcef_dll_wrapper
+    dgb_core_static
+    ${CEF_STANDARD_LIBS}
+  )
+  set_target_properties(${CEF_TARGET} PROPERTIES
+    INSTALL_RPATH "$ORIGIN"
+    BUILD_WITH_INSTALL_RPATH TRUE
+  )
+
+  COPY_FILES("${CEF_TARGET}" "${CEF_BINARY_FILES}" "${CEF_BINARY_DIR_RELEASE}" "${CEF_TARGET_OUT_DIR}")
+  COPY_FILES("${CEF_TARGET}" "${CEF_RESOURCE_FILES}" "${CEF_RESOURCE_DIR}" "${CEF_TARGET_OUT_DIR}")
 endif()

@@ -28,10 +28,10 @@ int parse_int_or(std::string_view v, int fallback) {
 
 }  // namespace
 
-LaunchOptions parse_launch_options(int argc, char* argv[]) {
+LaunchOptions parse_launch_options(const std::vector<std::string>& args) {
   LaunchOptions opts;
-  for (int i = 1; i < argc; ++i) {
-    std::string_view arg(argv[i]);
+  for (const auto& item : args) {
+    std::string_view arg(item);
     if (starts_with(arg, "--dgb-url=")) {
       opts.url = std::string(arg.substr(10));
     } else if (starts_with(arg, "--dgb-profile-dir=")) {
@@ -67,13 +67,26 @@ LaunchOptions parse_launch_options(int argc, char* argv[]) {
   return opts;
 }
 
+LaunchOptions parse_launch_options(int argc, char* argv[]) {
+  std::vector<std::string> args;
+  if (argc > 1) {
+    args.reserve(static_cast<size_t>(argc - 1));
+    for (int i = 1; i < argc; ++i) {
+      if (argv[i]) args.emplace_back(argv[i]);
+    }
+  }
+  return parse_launch_options(args);
+}
+
 DgbApp::DgbApp(LaunchOptions opts) : opts_(std::move(opts)) {}
 
 void DgbApp::OnBeforeCommandLineProcessing(
     const CefString& /*process_type*/,
     CefRefPtr<CefCommandLine> command_line) {
-  // Always suppress macOS keychain prompt for cleaner automated/isolated runs.
+#if defined(OS_MAC)
+  // Suppress macOS keychain prompt for cleaner automated/isolated runs.
   command_line->AppendSwitch("use-mock-keychain");
+#endif
 
   if (!opts_.proxy_server.empty()) {
     command_line->AppendSwitchWithValue("proxy-server", opts_.proxy_server);
@@ -138,6 +151,10 @@ void DgbApp::OnContextInitialized() {
 
   auto open_window = [opts = opts_]() {
     CefWindowInfo window_info;
+#if defined(OS_WIN)
+    // On Windows, explicitly create a top-level overlapped popup window.
+    window_info.SetAsPopup(nullptr, "DMMGameBrowser");
+#endif
     // Explicitly use CEF Alloy Runtime style (no Chrome browser chrome/tabs).
     window_info.runtime_style = CEF_RUNTIME_STYLE_ALLOY;
     window_info.bounds.width = opts.width;

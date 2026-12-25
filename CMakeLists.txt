@@ -14,6 +14,11 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(DGB_BUILD_TESTS "Build C++ unit tests" ON)
 option(DGB_BUILD_CEF_ENGINE "Build desktop CEF Alloy engine (requires CEF_ROOT)" OFF)
 
+# Match CEF's default static CRT (/MT) on Windows MSVC so dgb_core_static links cleanly with libcef_dll_wrapper
+if(MSVC AND DGB_BUILD_CEF_ENGINE)
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
 # 5-platform shared C++20 core (zero heavy network/TLS dependencies)
 add_subdirectory(packages/core-cpp)
 

@@ -3,6 +3,10 @@
 #include <cstdio>
 #include <string>
 
+#if defined(OS_WIN)
+#include <windows.h>
+#endif
+
 #include "cookie_io.hpp"
 #include "include/cef_app.h"
 #include "include/wrapper/cef_helpers.h"
@@ -78,9 +82,19 @@ DgbClient::DgbClient(bool strip_shell, std::string cookies_export_path)
     : strip_shell_(strip_shell),
       cookies_export_path_(std::move(cookies_export_path)) {}
 
-void DgbClient::OnTitleChange(CefRefPtr<CefBrowser> /*browser*/,
+void DgbClient::OnTitleChange(CefRefPtr<CefBrowser> browser,
                               const CefString& title) {
   CEF_REQUIRE_UI_THREAD();
+#if defined(OS_WIN)
+  if (browser && browser->GetHost()) {
+    CefWindowHandle hwnd = browser->GetHost()->GetWindowHandle();
+    if (hwnd) {
+      SetWindowTextW(hwnd, title.ToWString().c_str());
+    }
+  }
+#else
+  (void)browser;
+#endif
   std::fprintf(stdout, "[DGB-CEF] Title: %s\n", title.ToString().c_str());
   std::fflush(stdout);
 }

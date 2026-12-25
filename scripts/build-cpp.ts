@@ -42,6 +42,10 @@ const configureArgs = [
   `-DCMAKE_BUILD_TYPE=${buildType}`,
 ];
 
+if (process.platform === "win32" && (withCef || process.env.VCINSTALLDIR)) {
+  configureArgs.push("-DCMAKE_C_COMPILER=cl", "-DCMAKE_CXX_COMPILER=cl");
+}
+
 if (withCef) {
   configureArgs.push("-DDGB_BUILD_CEF_ENGINE=ON");
   if (!process.env.CEF_ROOT && existsSync("third_party/cef/CMakeLists.txt")) {

@@ -7,21 +7,34 @@ import { formatSnapshot, sampleProcessTree } from "./memory-bench";
 const ROOT = resolve(import.meta.dir, "../../..");
 
 function resolveCefAppBinary(): string {
-  const candidates = [
-    resolve(
-      ROOT,
-      "build/packages/cef-engine/DMMGameBrowser.app/Contents/MacOS/DMMGameBrowser"
-    ),
-    resolve(
-      ROOT,
-      "build/packages/cef-engine/Release/DMMGameBrowser.app/Contents/MacOS/DMMGameBrowser"
-    ),
-  ];
+  const candidates =
+    process.platform === "darwin"
+      ? [
+          resolve(
+            ROOT,
+            "build/packages/cef-engine/DMMGameBrowser.app/Contents/MacOS/DMMGameBrowser"
+          ),
+          resolve(
+            ROOT,
+            "build/packages/cef-engine/Release/DMMGameBrowser.app/Contents/MacOS/DMMGameBrowser"
+          ),
+        ]
+      : process.platform === "win32"
+        ? [
+            resolve(ROOT, "build/packages/cef-engine/Release/DMMGameBrowser.exe"),
+            resolve(ROOT, "build/packages/cef-engine/Debug/DMMGameBrowser.exe"),
+            resolve(ROOT, "build/packages/cef-engine/DMMGameBrowser.exe"),
+          ]
+        : [
+            resolve(ROOT, "build/packages/cef-engine/Release/DMMGameBrowser"),
+            resolve(ROOT, "build/packages/cef-engine/Debug/DMMGameBrowser"),
+            resolve(ROOT, "build/packages/cef-engine/DMMGameBrowser"),
+          ];
   for (const p of candidates) {
     if (existsSync(p)) return p;
   }
   throw new Error(
-    `CEF Alloy app bundle not found. Run "bun run build:cef" first. Checked:\n${candidates.join("\n")}`
+    `CEF Alloy binary not found. Run "bun run build:cef" first. Checked:\n${candidates.join("\n")}`
   );
 }
 

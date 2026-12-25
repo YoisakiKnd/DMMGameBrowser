@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "include/cef_app.h"
 #include "include/cef_browser_process_handler.h"
@@ -23,6 +24,7 @@ struct LaunchOptions {
   bool cookie_only = false;
 };
 
+LaunchOptions parse_launch_options(const std::vector<std::string>& args);
 LaunchOptions parse_launch_options(int argc, char* argv[]);
 
 class DgbApp : public CefApp, public CefBrowserProcessHandler {

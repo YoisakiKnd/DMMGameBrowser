@@ -28,16 +28,31 @@ export class CefProcessManager {
   constructor(private readonly repoRoot: string) {}
 
   resolveCefBinary(): string | null {
-    const candidates = [
-      resolve(
-        this.repoRoot,
-        "build/packages/cef-engine/DMMGameBrowser.app/Contents/MacOS/DMMGameBrowser"
-      ),
-      resolve(
-        this.repoRoot,
-        "build/packages/cef-engine/Release/DMMGameBrowser.app/Contents/MacOS/DMMGameBrowser"
-      ),
-    ];
+    let candidates: string[];
+    if (process.platform === "darwin") {
+      candidates = [
+        resolve(
+          this.repoRoot,
+          "build/packages/cef-engine/DMMGameBrowser.app/Contents/MacOS/DMMGameBrowser"
+        ),
+        resolve(
+          this.repoRoot,
+          "build/packages/cef-engine/Release/DMMGameBrowser.app/Contents/MacOS/DMMGameBrowser"
+        ),
+      ];
+    } else if (process.platform === "win32") {
+      candidates = [
+        resolve(this.repoRoot, "build/packages/cef-engine/Release/DMMGameBrowser.exe"),
+        resolve(this.repoRoot, "build/packages/cef-engine/Debug/DMMGameBrowser.exe"),
+        resolve(this.repoRoot, "build/packages/cef-engine/DMMGameBrowser.exe"),
+      ];
+    } else {
+      candidates = [
+        resolve(this.repoRoot, "build/packages/cef-engine/Release/DMMGameBrowser"),
+        resolve(this.repoRoot, "build/packages/cef-engine/Debug/DMMGameBrowser"),
+        resolve(this.repoRoot, "build/packages/cef-engine/DMMGameBrowser"),
+      ];
+    }
     for (const p of candidates) {
       if (existsSync(p)) return p;
     }
