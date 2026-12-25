@@ -169,8 +169,8 @@ jobs:
           rm -f release-assets/*.sha256
           ls -lh release-assets
 
-          cat > release-notes.md <<EOF
-          ## DMMGameBrowser ${TAG}（自包含内核预发布版）
+          cat > release-notes.md <<'EOF'
+          ## DMMGameBrowser __TAG__（自包含内核预发布版）
 
           **零依赖开箱即用** — 已内置单文件 WinUI 3 启动器、C++20 共享核心与独立的 **CEF Alloy** 浏览器内核，无需安装 Bun / Node.js / Chrome。
 
@@ -184,12 +184,13 @@ jobs:
           - **游戏窗口快捷键**：`Cmd/Ctrl+M` 静音 · `+Shift+T` 置顶 · `+Shift+H` 老板键隐藏并静音 · `+Shift+S` 无损 PNG 截图 · `F5` 刷新。
 
           ### 平台说明
-          - **macOS (Apple Silicon)**：解压后双击 \`启动 DMMGameBrowser.command\`（未公证签名，首次请右键 -> 打开）。
-          - **Windows (x64)**：解压后双击 \`DMMGameBrowserLauncher.exe\` 即可。
-          - **Linux (x64)**：解压后终端运行 \`./dgb-launcher\`。
+          - **macOS (Apple Silicon)**：解压后双击 `启动 DMMGameBrowser.command`（未公证签名，首次请右键 -> 打开）。
+          - **Windows (x64)**：解压后双击 `DMMGameBrowserLauncher.exe` 即可（无黑框，直接弹出独立 WinUI 3 窗口）。
+          - **Linux (x64)**：解压后终端运行 `./dgb-launcher`。
 
-          > **Alpha 提示**：本预发布版内置官方 Minimal CEF；如需内置 H.264/AAC 专利解码器播放个别游戏 MP4 过场动画，可运行 \`Build Custom Minimal CEF\` 并在触发本发布流时传入自定义 CEF URL。
+          > **Alpha 提示**：本预发布版内置官方 Minimal CEF；如需内置 H.264/AAC 专利解码器播放个别游戏 MP4 过场动画，可运行 `Build Custom Minimal CEF` 并在触发本发布流时传入自定义 CEF URL。
           EOF
+          sed -i "s/__TAG__/${TAG}/g" release-notes.md
 
           EXTRA_FLAGS=""
           if [ "${{ needs.meta.outputs.is_prerelease }}" = "true" ]; then
