@@ -40,6 +40,7 @@ if(OS_MAC)
 
   set(DGB_CEF_SOURCES
     ${DGB_CEF_COMMON_SOURCES}
+    src/window_ops_mac.mm
     src/main_mac.mm
   )
 
@@ -131,6 +132,7 @@ if(OS_WINDOWS)
 
   add_executable(${CEF_TARGET} WIN32
     ${DGB_CEF_COMMON_SOURCES}
+    src/window_ops_win_linux.cpp
     src/main_win.cpp
   )
   SET_EXECUTABLE_TARGET_PROPERTIES(${CEF_TARGET})
@@ -160,6 +162,7 @@ if(OS_LINUX)
 
   add_executable(${CEF_TARGET}
     ${DGB_CEF_COMMON_SOURCES}
+    src/window_ops_win_linux.cpp
     src/main_linux.cpp
   )
   SET_EXECUTABLE_TARGET_PROPERTIES(${CEF_TARGET})

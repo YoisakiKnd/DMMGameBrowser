@@ -262,7 +262,28 @@ export class DesktopLauncherServer {
             game,
             profileDir,
             settings,
-            this.proxy.getStats().listenUrl
+            this.proxy.getStats().listenUrl,
+            (exitedGame) => {
+              const latest = this.store.getSettings();
+              if (!latest.sync.autoSyncOnExit || !latest.sync.passphrase.trim()) {
+                return;
+              }
+              setTimeout(() => {
+                void this.sync
+                  .pushSync({ defaultProfileId: exitedGame.profileId })
+                  .then((res) => {
+                    console.log(
+                      `[DGB AutoSync] Pushed ${res.cookiesCount} cookies & ${res.gamesCount} games after closing "${exitedGame.title}"`
+                    );
+                  })
+                  .catch((err) => {
+                    console.error(
+                      `[DGB AutoSync] Failed after closing "${exitedGame.title}":`,
+                      err instanceof Error ? err.message : String(err)
+                    );
+                  });
+              }, 600);
+            }
           );
           this.store.markGamePlayed(gameId);
           return this.json({ running });

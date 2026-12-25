@@ -67,7 +67,8 @@ export class CefProcessManager {
     game: StoredGame,
     profileDir: string,
     settings: DesktopSettings,
-    splitProxyUrl: string | null
+    splitProxyUrl: string | null,
+    onExit?: (game: StoredGame, profileDir: string) => void
   ): RunningGameInfo {
     const existing = this.active.get(game.id);
     if (existing) {
@@ -82,6 +83,9 @@ export class CefProcessManager {
     }
 
     mkdirSync(profileDir, { recursive: true });
+    if (settings.screenshotsDir) {
+      mkdirSync(settings.screenshotsDir, { recursive: true });
+    }
 
     const width = game.viewport?.width ?? 1280;
     const height = game.viewport?.height ?? 760;
@@ -96,6 +100,13 @@ export class CefProcessManager {
       `--dgb-low-memory=${settings.lowMemoryByDefault ? "1" : "0"}`,
       `--dgb-strip-shell=${settings.stripShellByDefault ? "1" : "0"}`,
     ];
+
+    if (settings.screenshotsDir) {
+      args.push(`--dgb-screenshots-dir=${settings.screenshotsDir}`);
+    }
+    if (game.mutedByDefault) {
+      args.push("--dgb-muted=1");
+    }
 
     if (splitProxyUrl) {
       args.push(`--dgb-proxy=${splitProxyUrl}`);
@@ -134,6 +145,7 @@ export class CefProcessManager {
 
     child.once("exit", () => {
       this.active.delete(game.id);
+      if (onExit) onExit(game, profileDir);
     });
 
     return this.toInfo(entry, false);

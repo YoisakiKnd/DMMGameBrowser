@@ -15,12 +15,14 @@ struct LaunchOptions {
   std::string user_agent;
   std::string cookies_import_path;
   std::string cookies_export_path;
+  std::string screenshots_dir;
   int width = 1280;
   int height = 760;
   int max_http_cache_mb = 128;
   int v8_max_heap_mb = 1024;
   bool low_memory = true;
   bool strip_shell = true;
+  bool muted_by_default = false;
   bool cookie_only = false;
 };
 

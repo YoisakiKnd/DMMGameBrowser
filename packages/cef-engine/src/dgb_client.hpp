@@ -3,12 +3,16 @@
 #include <atomic>
 #include <list>
 #include <string>
+#include <unordered_map>
 
 #include "dgb/ad_blocker.hpp"
 #include "include/cef_client.h"
+#include "include/cef_devtools_message_observer.h"
 #include "include/cef_display_handler.h"
+#include "include/cef_keyboard_handler.h"
 #include "include/cef_life_span_handler.h"
 #include "include/cef_load_handler.h"
+#include "include/cef_registration.h"
 #include "include/cef_request_handler.h"
 #include "include/cef_resource_request_handler.h"
 
@@ -16,14 +20,20 @@ namespace dgb::cef {
 
 class DgbClient : public CefClient,
                   public CefDisplayHandler,
+                  public CefKeyboardHandler,
                   public CefLifeSpanHandler,
                   public CefLoadHandler,
                   public CefRequestHandler,
-                  public CefResourceRequestHandler {
+                  public CefResourceRequestHandler,
+                  public CefDevToolsMessageObserver {
  public:
-  explicit DgbClient(bool strip_shell, std::string cookies_export_path = "");
+  explicit DgbClient(bool strip_shell,
+                     std::string cookies_export_path = "",
+                     std::string screenshots_dir = "",
+                     bool muted_by_default = false);
 
   CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
+  CefRefPtr<CefKeyboardHandler> GetKeyboardHandler() override { return this; }
   CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }
   CefRefPtr<CefLoadHandler> GetLoadHandler() override { return this; }
   CefRefPtr<CefRequestHandler> GetRequestHandler() override { return this; }
@@ -31,6 +41,12 @@ class DgbClient : public CefClient,
   // CefDisplayHandler
   void OnTitleChange(CefRefPtr<CefBrowser> browser,
                      const CefString& title) override;
+
+  // CefKeyboardHandler (Cmd/Ctrl+M mute, +Shift+T top, +Shift+H boss-key, +Shift+S screenshot)
+  bool OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
+                     const CefKeyEvent& event,
+                     CefEventHandle os_event,
+                     bool* is_keyboard_shortcut) override;
 
   // CefLifeSpanHandler
   void OnAfterCreated(CefRefPtr<CefBrowser> browser) override;
@@ -57,15 +73,31 @@ class DgbClient : public CefClient,
                                    CefRefPtr<CefRequest> request,
                                    CefRefPtr<CefCallback> callback) override;
 
+  // CefDevToolsMessageObserver (handles lossless PNG screenshot result)
+  void OnDevToolsMethodResult(CefRefPtr<CefBrowser> browser,
+                              int message_id,
+                              bool success,
+                              const void* result,
+                              size_t result_size) override;
+
   void CloseAllBrowsers(bool force_close);
   int64_t blocked_request_count() const { return blocked_count_.load(); }
 
  private:
+  void trigger_screenshot(CefRefPtr<CefBrowser> browser);
+  void show_osd_toast(CefRefPtr<CefBrowser> browser, const std::string& message);
+
   bool strip_shell_;
   std::string cookies_export_path_;
+  std::string screenshots_dir_;
+  bool muted_by_default_;
+  bool always_on_top_ = false;
+  int next_devtools_id_ = 1;
   dgb::AdBlocker ad_blocker_;
   std::atomic<int64_t> blocked_count_{0};
   std::list<CefRefPtr<CefBrowser>> browsers_;
+  std::unordered_map<int, CefRefPtr<CefRegistration>> devtools_regs_;
+  std::unordered_map<int, std::string> pending_screenshots_;
 
   IMPLEMENT_REFCOUNTING(DgbClient);
 };

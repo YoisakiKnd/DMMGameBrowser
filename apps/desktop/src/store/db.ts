@@ -30,12 +30,15 @@ export interface SyncSettings {
   /** Default profile to export/import cookies for during sync */
   defaultProfileId: string;
   deviceName: string;
+  autoSyncOnExit: boolean;
   lastSyncedAt: number | null;
 }
 
 export interface DesktopSettings {
   /** Isolated root folder where all game IndexedDB/Caches/Cookies live */
   profilesRootDir: string;
+  /** Directory where lossless game PNG screenshots (Cmd/Ctrl+Shift+S) are saved */
+  screenshotsDir: string;
   stripShellByDefault: boolean;
   lowMemoryByDefault: boolean;
   proxy: SplitProxySettings;
@@ -46,6 +49,7 @@ export interface DesktopSettings {
 export function createDefaultSettings(repoRoot: string): DesktopSettings {
   return {
     profilesRootDir: resolve(repoRoot, ".dgb-data/profiles"),
+    screenshotsDir: resolve(repoRoot, ".dgb-data/screenshots"),
     stripShellByDefault: true,
     lowMemoryByDefault: true,
     proxy: {
@@ -66,6 +70,7 @@ export function createDefaultSettings(repoRoot: string): DesktopSettings {
       passphrase: "",
       defaultProfileId: "dmm-shared",
       deviceName: `${process.platform}-${process.arch}`,
+      autoSyncOnExit: false,
       lastSyncedAt: null,
     },
   };

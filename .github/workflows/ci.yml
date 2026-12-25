@@ -37,8 +37,8 @@ jobs:
       - name: Run C++20 unit tests
         run: bun run test:cpp
 
-      - name: Run Bun FFI, Split Proxy, SQLite & Crypto Sync tests
-        run: bun test apps/desktop/src/core.test.ts apps/desktop/src/launcher.test.ts
+      - name: Run Bun FFI, Split Proxy, SQLite, Crypto Sync & Mobile Interop tests
+        run: bun test apps/desktop/src/core.test.ts apps/desktop/src/launcher.test.ts apps/mobile/src/mobile.test.ts
 
   build-cef-hosts:
     strategy:

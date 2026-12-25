@@ -1119,6 +1119,9 @@
 
             <div class="section-heading">
               <span id="grid-caption">已收藏的游戏</span>
+              <span style="font-size:12px;font-weight:400;color:var(--text-tertiary)">
+                窗口快捷键：Cmd/Ctrl+M 静音 · +Shift+T 置顶 · +Shift+H 老板键 · +Shift+S 截图 · F5 刷新
+              </span>
             </div>
             <div class="game-grid" id="game-grid"></div>
           </section>
@@ -1201,6 +1204,18 @@
 
                   <div class="settings-card">
                     <div>
+                      <div class="sc-title">关闭游戏窗口后自动加密推送同步</div>
+                      <div class="sc-desc">每次关掉游戏后自动导出最新 DMM/FANZA 登录态并 AES-256-GCM 推送到上述同步目标</div>
+                    </div>
+                    <label class="win-toggle">
+                      <input id="sync-auto-exit" type="checkbox" />
+                      <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                      <span class="toggle-text" data-toggle-label="sync-auto-exit">关</span>
+                    </label>
+                  </div>
+
+                  <div class="settings-card">
+                    <div>
                       <div class="sc-title" id="sync-last-time">尚未同步过</div>
                       <div class="sc-desc">点击保存同步配置后，可随时一键推送或拉取</div>
                     </div>
@@ -1268,6 +1283,13 @@
                       </div>
                     </div>
                     <input class="win-input" id="s-profiles-root" type="text" required />
+                  </div>
+                  <div class="settings-card stacked">
+                    <div>
+                      <div class="sc-title">游戏截图保存目录 (Cmd/Ctrl + Shift + S)</div>
+                      <div class="sc-desc">无损 PNG 游戏画面截图将自动保存到此目录</div>
+                    </div>
+                    <input class="win-input" id="s-screenshots-dir" type="text" />
                   </div>
                 </div>
               </div>
@@ -1468,15 +1490,21 @@
           </div>
 
           <div class="form-grid-2">
-            <div class="form-field" style="margin-bottom:0">
+            <div class="form-field" style="margin-bottom:10px">
               <label for="g-width">窗口宽度</label>
               <input class="win-input" id="g-width" type="number" min="480" max="3840" value="1280" />
             </div>
-            <div class="form-field" style="margin-bottom:0">
+            <div class="form-field" style="margin-bottom:10px">
               <label for="g-height">窗口高度</label>
               <input class="win-input" id="g-height" type="number" min="360" max="2160" value="760" />
             </div>
           </div>
+
+          <label class="win-toggle" style="margin-top:4px">
+            <input id="g-muted" type="checkbox" />
+            <span class="toggle-track"><span class="toggle-thumb"></span></span>
+            <span>启动时默认静音（游戏内可随时 Cmd/Ctrl+M 切换）</span>
+          </label>
         </div>
         <div class="dialog-footer">
           <button type="submit" class="win-btn accent">保存</button>
@@ -1569,6 +1597,7 @@
       if (!currentState) return;
       const s = currentState.settings;
       document.getElementById("s-profiles-root").value = s.profilesRootDir;
+      document.getElementById("s-screenshots-dir").value = s.screenshotsDir || "";
       document.getElementById("s-proxy-enabled").checked = s.proxy.enabled;
       document.getElementById("s-proxy-upstream").value = s.proxy.upstreamUrl;
       document.getElementById("s-proxy-port").value = s.proxy.listenPort;
@@ -1608,6 +1637,8 @@
       document.getElementById("sync-webdav-url").value = sync.webdavUrl || "";
       document.getElementById("sync-webdav-user").value = sync.webdavUsername || "";
       document.getElementById("sync-webdav-pass").value = sync.webdavPassword || "";
+      document.getElementById("sync-auto-exit").checked = Boolean(sync.autoSyncOnExit);
+      syncToggleLabels();
       document.getElementById("sync-last-time").textContent = sync.lastSyncedAt
         ? `上次同步：${new Date(sync.lastSyncedAt).toLocaleString()}`
         : "尚未同步过";
@@ -1630,6 +1661,7 @@
         webdavUrl: document.getElementById("sync-webdav-url").value.trim(),
         webdavUsername: document.getElementById("sync-webdav-user").value.trim(),
         webdavPassword: document.getElementById("sync-webdav-pass").value,
+        autoSyncOnExit: document.getElementById("sync-auto-exit").checked,
       };
     }
 
@@ -1861,6 +1893,7 @@
       document.getElementById("g-cover").value = game?.coverUrl ?? "";
       document.getElementById("g-width").value = game?.viewport?.width ?? 1280;
       document.getElementById("g-height").value = game?.viewport?.height ?? 760;
+      document.getElementById("g-muted").checked = Boolean(game?.mutedByDefault);
       document.getElementById("game-modal").classList.add("open");
     }
 
@@ -1881,6 +1914,7 @@
           width: Number(document.getElementById("g-width").value) || 1280,
           height: Number(document.getElementById("g-height").value) || 760,
         },
+        mutedByDefault: document.getElementById("g-muted").checked,
       };
       try {
         if (id) {
@@ -1908,6 +1942,7 @@
 
       const patch = {
         profilesRootDir: document.getElementById("s-profiles-root").value.trim(),
+        screenshotsDir: document.getElementById("s-screenshots-dir").value.trim(),
         lowMemoryByDefault: document.getElementById("s-low-mem").checked,
         stripShellByDefault: document.getElementById("s-strip-shell").checked,
         proxy: {
@@ -1957,7 +1992,7 @@
       else render();
     });
 
-    document.querySelectorAll("#settings-form input[type='checkbox']").forEach((cb) => {
+    document.querySelectorAll("#settings-form input[type='checkbox'], #sync-form input[type='checkbox']").forEach((cb) => {
       cb.addEventListener("change", syncToggleLabels);
     });
 
