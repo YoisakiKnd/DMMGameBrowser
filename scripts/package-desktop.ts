@@ -69,6 +69,10 @@ function buildQuickStartReadme(version: string, plat: string): string {
 ${launchHint}
 
 【游戏窗口快捷键】
+- 自由拖动窗口边框 / 最大化 : 自动按游戏原画比例完整缩放，不再裁切画面
+- F11                  : 切换无边框全屏
+- Cmd/Ctrl + 1         : 一键贴合游戏原生 1:1 窗口尺寸（如舰队 Collection 1200×720）
+- Cmd/Ctrl + 2         : 切换「等比完整 (Fit)」/「铺满无黑边 (Fill)」模式
 - Cmd/Ctrl + M         : 一键静音 / 取消静音
 - Cmd/Ctrl + Shift + T : 窗口置顶开关
 - Cmd/Ctrl + Shift + H : 老板键（立即隐藏窗口并静音）

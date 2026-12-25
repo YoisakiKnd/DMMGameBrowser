@@ -175,7 +175,7 @@ void DgbApp::OnContextInitialized() {
 
     CefRefPtr<DgbClient> client(new DgbClient(
         opts.strip_shell, opts.cookies_export_path, opts.screenshots_dir,
-        opts.muted_by_default, opts.ui_mode));
+        opts.muted_by_default, opts.ui_mode, opts.width, opts.height));
 
     std::fprintf(stdout,
                  "[DGB-CEF] Launching Alloy window (%dx%d, lowMemory=%d, stripShell=%d): %s\n",

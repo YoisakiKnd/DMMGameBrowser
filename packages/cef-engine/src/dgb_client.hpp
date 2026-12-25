@@ -33,7 +33,9 @@ class DgbClient : public CefClient,
                      std::string cookies_export_path = "",
                      std::string screenshots_dir = "",
                      bool muted_by_default = false,
-                     bool ui_mode = false);
+                     bool ui_mode = false,
+                     int initial_width = 1280,
+                     int initial_height = 760);
 
   CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
   CefRefPtr<CefDownloadHandler> GetDownloadHandler() override { return this; }
@@ -51,6 +53,11 @@ class DgbClient : public CefClient,
   // CefDisplayHandler
   void OnTitleChange(CefRefPtr<CefBrowser> browser,
                      const CefString& title) override;
+  bool OnConsoleMessage(CefRefPtr<CefBrowser> browser,
+                        cef_log_severity_t level,
+                        const CefString& message,
+                        const CefString& source,
+                        int line) override;
 
   // CefKeyboardHandler (Cmd/Ctrl+M mute, +Shift+T top, +Shift+H boss-key, +Shift+S screenshot)
   bool OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
@@ -115,6 +122,10 @@ class DgbClient : public CefClient,
   std::string screenshots_dir_;
   bool muted_by_default_;
   bool ui_mode_;
+  int initial_width_ = 1280;
+  int initial_height_ = 760;
+  int detected_game_w_ = 0;
+  int detected_game_h_ = 0;
   bool always_on_top_ = false;
   int next_devtools_id_ = 1;
   dgb::AdBlocker ad_blocker_;

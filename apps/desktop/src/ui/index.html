@@ -1120,7 +1120,7 @@
             <div class="section-heading">
               <span id="grid-caption">已收藏的游戏</span>
               <span style="font-size:12px;font-weight:400;color:var(--text-tertiary)">
-                窗口快捷键：Cmd/Ctrl+M 静音 · +Shift+T 置顶 · +Shift+H 老板键 · +Shift+S 截图 · +Shift+D 切换脱壳 · F5 刷新
+                快捷键：F11 全屏 · Ctrl+1 贴合1:1 · Ctrl+2 适配/拉满 · Ctrl+M 静音 · +Shift+D 脱壳 · +Shift+T 置顶 · +Shift+H 老板键 · +Shift+S 截图
               </span>
             </div>
             <div class="game-grid" id="game-grid"></div>
@@ -1501,14 +1501,21 @@
           </div>
 
           <div class="form-grid-2">
-            <div class="form-field" style="margin-bottom:10px">
-              <label for="g-width">窗口宽度</label>
-              <input class="win-input" id="g-width" type="number" min="480" max="3840" value="1280" />
+            <div class="form-field" style="margin-bottom:8px">
+              <label for="g-width">初始画面宽度（客户区，支持自由拖拽）</label>
+              <input class="win-input" id="g-width" type="number" min="480" max="3840" value="1200" />
             </div>
-            <div class="form-field" style="margin-bottom:10px">
-              <label for="g-height">窗口高度</label>
-              <input class="win-input" id="g-height" type="number" min="360" max="2160" value="760" />
+            <div class="form-field" style="margin-bottom:8px">
+              <label for="g-height">初始画面高度（客户区）</label>
+              <input class="win-input" id="g-height" type="number" min="360" max="2160" value="720" />
             </div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
+            <button type="button" class="win-btn subtle" data-preset="1200x720" style="height:26px;font-size:12px">1200×720 (舰これ 5:3)</button>
+            <button type="button" class="win-btn subtle" data-preset="1280x720" style="height:26px;font-size:12px">1280×720 (16:9)</button>
+            <button type="button" class="win-btn subtle" data-preset="1136x640" style="height:26px;font-size:12px">1136×640</button>
+            <button type="button" class="win-btn subtle" data-preset="960x640" style="height:26px;font-size:12px">960×640</button>
           </div>
 
           <label class="win-toggle" style="margin-top:4px">
@@ -2051,6 +2058,13 @@
 
     document.getElementById("btn-add-game").addEventListener("click", () => openGameModal());
     document.getElementById("btn-cancel-game").addEventListener("click", closeGameModal);
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const [w, h] = btn.getAttribute("data-preset").split("x");
+        document.getElementById("g-width").value = w;
+        document.getElementById("g-height").value = h;
+      });
+    });
     document.getElementById("game-modal").addEventListener("click", (e) => {
       if (e.target.id === "game-modal") closeGameModal();
     });
