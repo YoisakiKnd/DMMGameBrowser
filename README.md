@@ -16,16 +16,16 @@
 内置自动持久化 `./data/` 目录（零 C 盘 AppData 写入，更新不丢存档与 Cookie）：
 
 ```powershell
-scoop bucket add dmmgamebrowser https://github.com/YoisakiKnd/DMMGameBrowser
-scoop install dmmgamebrowser/dmmgamebrowser
+scoop bucket add yoisaki https://github.com/YoisakiKnd/scoop-bucket
+scoop install yoisaki/dmmgamebrowser
 ```
 
 ### macOS Apple Silicon (Homebrew Cask)
 安装原生 `DMMGameBrowser.app` 到 `/Applications` 并提供 `dmmgamebrowser` 命令行入口：
 
 ```bash
-brew tap YoisakiKnd/dmmgamebrowser https://github.com/YoisakiKnd/DMMGameBrowser
-brew install --cask --no-quarantine dmmgamebrowser
+brew tap YoisakiKnd/tap
+brew install --cask --no-quarantine YoisakiKnd/tap/dmmgamebrowser
 ```
 
 ### 手动绿色版

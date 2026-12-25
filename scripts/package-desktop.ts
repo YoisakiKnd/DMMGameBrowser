@@ -87,11 +87,11 @@ ${launchHint}
 【便携模式与包管理器安装】
 - 解压到任意可写目录（如 D 盘、移动硬盘），所有数据默认保存在本目录 data/ 下，零 C 盘写入。
 - Windows Scoop：
-    scoop bucket add dmmgamebrowser https://github.com/YoisakiKnd/DMMGameBrowser
-    scoop install dmmgamebrowser/dmmgamebrowser
+    scoop bucket add yoisaki https://github.com/YoisakiKnd/scoop-bucket
+    scoop install yoisaki/dmmgamebrowser
 - macOS Homebrew：
-    brew tap YoisakiKnd/dmmgamebrowser https://github.com/YoisakiKnd/DMMGameBrowser
-    brew install --cask dmmgamebrowser
+    brew tap YoisakiKnd/tap
+    brew install --cask --no-quarantine YoisakiKnd/tap/dmmgamebrowser
 `;
 }
 

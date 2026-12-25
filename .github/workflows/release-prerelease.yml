@@ -190,13 +190,13 @@ jobs:
           ### 包管理器一键安装（推荐）
           - **Windows (Scoop)**（自动持久化 `data/`，升级不丢任何存档与 Cookie）：
             ```powershell
-            scoop bucket add dmmgamebrowser https://github.com/YoisakiKnd/DMMGameBrowser
-            scoop install dmmgamebrowser/dmmgamebrowser
+            scoop bucket add yoisaki https://github.com/YoisakiKnd/scoop-bucket
+            scoop install yoisaki/dmmgamebrowser
             ```
           - **macOS Apple Silicon (Homebrew Cask)**（自动安装原生 `DMMGameBrowser.app` 到 `/Applications`）：
             ```bash
-            brew tap YoisakiKnd/dmmgamebrowser https://github.com/YoisakiKnd/DMMGameBrowser
-            brew install --cask --no-quarantine dmmgamebrowser
+            brew tap YoisakiKnd/tap
+            brew install --cask --no-quarantine YoisakiKnd/tap/dmmgamebrowser
             ```
 
           ### 手动绿色版说明
@@ -218,55 +218,4 @@ jobs:
               $EXTRA_FLAGS \
               --title "DMMGameBrowser $TAG" \
               --notes-file release-notes.md
-          fi
-
-      - name: Auto-update Scoop bucket & Homebrew Cask manifests
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG="${{ needs.meta.outputs.tag }}"
-          VER="${TAG#v}"
-          WIN_SHA=$(grep "windows-x64.zip" release-assets/SHA256SUMS.txt | awk '{print $1}' | head -n 1 || true)
-          MAC_SHA=$(grep "macos-arm64.tar.gz" release-assets/SHA256SUMS.txt | awk '{print $1}' | head -n 1 || true)
-          echo "Updating manifests for v${VER} (win=${WIN_SHA}, mac=${MAC_SHA})"
-
-          git fetch origin main
-          git checkout main
-          git pull --ff-only origin main
-
-          if [ -n "$WIN_SHA" ] && [ -f bucket/dmmgamebrowser.json ]; then
-            python3 - "$VER" "$WIN_SHA" <<'PY'
-          import json, sys
-          ver, sha = sys.argv[1], sys.argv[2]
-          with open("bucket/dmmgamebrowser.json", "r", encoding="utf-8") as f:
-              data = json.load(f)
-          data["version"] = ver
-          data["architecture"]["64bit"]["url"] = f"https://github.com/YoisakiKnd/DMMGameBrowser/releases/download/v{ver}/DMMGameBrowser-v{ver}-windows-x64.zip"
-          data["architecture"]["64bit"]["hash"] = sha
-          data["architecture"]["64bit"]["extract_dir"] = f"DMMGameBrowser-v{ver}-windows-x64"
-          with open("bucket/dmmgamebrowser.json", "w", encoding="utf-8") as f:
-              json.dump(data, f, indent=2, ensure_ascii=False)
-              f.write("\n")
-          PY
-          fi
-
-          if [ -n "$MAC_SHA" ] && [ -f Casks/dmmgamebrowser.rb ]; then
-            python3 - "$VER" "$MAC_SHA" <<'PY'
-          import re, sys
-          ver, sha = sys.argv[1], sys.argv[2]
-          with open("Casks/dmmgamebrowser.rb", "r", encoding="utf-8") as f:
-              txt = f.read()
-          txt = re.sub(r'version\s+"[^"]+"', f'version "{ver}"', txt, count=1)
-          txt = re.sub(r'sha256\s+(?:"[^"]+"|:no_check)', f'sha256 "{sha}"', txt, count=1)
-          with open("Casks/dmmgamebrowser.rb", "w", encoding="utf-8") as f:
-              f.write(txt)
-          PY
-          fi
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add bucket/dmmgamebrowser.json Casks/dmmgamebrowser.rb
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(release): update Scoop & Homebrew manifests for v${VER} [skip ci]"
-            git push origin main
           fi
