@@ -1,6 +1,6 @@
 cask "dmmgamebrowser" do
   version "1.0.0"
-  sha256 :no_check
+  sha256 "78e4cacd4d1c1393fbb111ab5ad7bd6bbe82d0b44c5eac50d22019e991d71795"
 
   url "https://github.com/YoisakiKnd/DMMGameBrowser/releases/download/v#{version}/DMMGameBrowser-v#{version}-macos-arm64.tar.gz"
   name "DMMGameBrowser"
