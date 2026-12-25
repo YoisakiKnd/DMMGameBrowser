@@ -1,1674 +1,1083 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DMMGameBrowser</title>
   <style>
-    /* ==========================================================================
-       Community WinUI 3 / Fluent Design 2 Token System (Dark & Light Mica)
-       ========================================================================== */
     :root,
     [data-theme="dark"] {
       color-scheme: dark;
-      /* Mica / Base Backgrounds */
-      --mica-base: #202020;
-      --mica-tint: radial-gradient(1200px 700px at 0% 0%, rgba(96, 205, 255, 0.055), transparent 55%),
-                   radial-gradient(900px 600px at 100% 100%, rgba(152, 128, 255, 0.04), transparent 55%);
-      --layer-default: rgba(255, 255, 255, 0.0512);
-      --layer-alt: rgba(255, 255, 255, 0.0326);
-      --layer-solid: #272727;
-      --card-bg: rgba(255, 255, 255, 0.0512);
-      --card-bg-hover: rgba(255, 255, 255, 0.0837);
-      --acrylic-bg: rgba(44, 44, 44, 0.84);
-      --dialog-footer: #202020;
-
-      /* Controls */
-      --ctrl-fill: rgba(255, 255, 255, 0.0605);
-      --ctrl-fill-hover: rgba(255, 255, 255, 0.0837);
-      --ctrl-fill-pressed: rgba(255, 255, 255, 0.0326);
-      --ctrl-fill-input: rgba(255, 255, 255, 0.0605);
-      --ctrl-fill-input-active: rgba(30, 30, 30, 0.72);
-      --subtle-hover: rgba(255, 255, 255, 0.0605);
-      --subtle-pressed: rgba(255, 255, 255, 0.0419);
-
-      /* Strokes */
-      --stroke-card: rgba(0, 0, 0, 0.14);
-      --stroke-divider: rgba(255, 255, 255, 0.0837);
-      --stroke-ctrl: rgba(255, 255, 255, 0.075);
-      --stroke-ctrl-top: rgba(255, 255, 255, 0.11);
-      --stroke-ctrl-strong: rgba(255, 255, 255, 0.5442);
-      --stroke-surface-flyout: rgba(255, 255, 255, 0.09);
-
-      /* Text */
-      --text-primary: #ffffff;
-      --text-secondary: rgba(255, 255, 255, 0.786);
-      --text-tertiary: rgba(255, 255, 255, 0.5442);
-      --text-on-accent: #000000;
-
-      /* WinUI 3 Accent (Windows 11 Default Blue) */
-      --accent: #60cdff;
-      --accent-hover: #58bce9;
-      --accent-pressed: #50a9d3;
-      --accent-subtle: rgba(96, 205, 255, 0.14);
-
-      /* Semantic */
-      --ok-bg: #393d1b;
-      --ok-fg: #6ccb5f;
-      --warn-bg: #433519;
-      --warn-fg: #fce100;
-      --danger-bg: #442726;
-      --danger-fg: #ff99a4;
-      --info-bg: #272727;
-
-      /* Elevation */
-      --shadow-flyout: 0 8px 16px rgba(0, 0, 0, 0.26);
-      --shadow-dialog: 0 32px 64px rgba(0, 0, 0, 0.45), 0 2px 21px rgba(0, 0, 0, 0.35);
+      --bg: #1c1c1f;
+      --card: #242428;
+      --card-hover: #2b2b31;
+      --input: #18181b;
+      --border: rgba(255, 255, 255, 0.075);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text: #f4f4f5;
+      --text-dim: #9ca3af;
+      --text-muted: #6b7280;
+      --accent: #4ea1ff;
+      --accent-hover: #70b4ff;
+      --accent-soft: rgba(78, 161, 255, 0.14);
+      --text-on-accent: #09131f;
+      --fanza: #f47295;
+      --fanza-soft: rgba(244, 114, 149, 0.14);
+      --ok: #34d399;
+      --ok-soft: rgba(52, 211, 153, 0.14);
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.14);
+      --dialog-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
     }
 
     [data-theme="light"] {
       color-scheme: light;
-      --mica-base: #f3f3f3;
-      --mica-tint: radial-gradient(1200px 700px at 0% 0%, rgba(0, 120, 212, 0.055), transparent 55%),
-                   radial-gradient(900px 600px at 100% 100%, rgba(135, 100, 184, 0.045), transparent 55%);
-      --layer-default: rgba(255, 255, 255, 0.7);
-      --layer-alt: rgba(255, 255, 255, 0.5);
-      --layer-solid: #ffffff;
-      --card-bg: rgba(255, 255, 255, 0.72);
-      --card-bg-hover: rgba(255, 255, 255, 0.92);
-      --acrylic-bg: rgba(252, 252, 252, 0.88);
-      --dialog-footer: #f3f3f3;
-
-      --ctrl-fill: rgba(255, 255, 255, 0.72);
-      --ctrl-fill-hover: rgba(249, 249, 249, 0.58);
-      --ctrl-fill-pressed: rgba(249, 249, 249, 0.3);
-      --ctrl-fill-input: rgba(255, 255, 255, 0.72);
-      --ctrl-fill-input-active: #ffffff;
-      --subtle-hover: rgba(0, 0, 0, 0.0373);
-      --subtle-pressed: rgba(0, 0, 0, 0.0241);
-
-      --stroke-card: rgba(0, 0, 0, 0.06);
-      --stroke-divider: rgba(0, 0, 0, 0.06);
-      --stroke-ctrl: rgba(0, 0, 0, 0.06);
-      --stroke-ctrl-top: rgba(0, 0, 0, 0.06);
-      --stroke-ctrl-strong: rgba(0, 0, 0, 0.4458);
-      --stroke-surface-flyout: rgba(0, 0, 0, 0.08);
-
-      --text-primary: rgba(0, 0, 0, 0.8956);
-      --text-secondary: rgba(0, 0, 0, 0.6063);
-      --text-tertiary: rgba(0, 0, 0, 0.4458);
+      --bg: #fafafa;
+      --card: #ffffff;
+      --card-hover: #f4f5f7;
+      --input: #f2f3f5;
+      --border: rgba(0, 0, 0, 0.08);
+      --border-strong: rgba(0, 0, 0, 0.16);
+      --text: #18181b;
+      --text-dim: #52525b;
+      --text-muted: #8a8f98;
+      --accent: #0067c0;
+      --accent-hover: #0058a3;
+      --accent-soft: rgba(0, 103, 192, 0.10);
       --text-on-accent: #ffffff;
-
-      --accent: #005fb8;
-      --accent-hover: #196ebf;
-      --accent-pressed: #317cc5;
-      --accent-subtle: rgba(0, 95, 184, 0.1);
-
-      --ok-bg: #dff6dd;
-      --ok-fg: #0f7b0f;
-      --warn-bg: #fff4ce;
-      --warn-fg: #9d5d00;
-      --danger-bg: #fde7e9;
-      --danger-fg: #c42b1c;
-      --info-bg: #f4f4f4;
-
-      --shadow-flyout: 0 8px 16px rgba(0, 0, 0, 0.12);
-      --shadow-dialog: 0 32px 64px rgba(0, 0, 0, 0.18), 0 2px 21px rgba(0, 0, 0, 0.14);
+      --fanza: #db2777;
+      --fanza-soft: rgba(219, 39, 119, 0.10);
+      --ok: #059669;
+      --ok-soft: rgba(5, 150, 105, 0.10);
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.10);
+      --dialog-shadow: 0 20px 50px rgba(0, 0, 0, 0.15);
     }
 
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
     html, body {
-      margin: 0;
       height: 100%;
-      font-family: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
-      font-size: 14px;
-      line-height: 20px;
-      color: var(--text-primary);
-      background-color: var(--mica-base);
-      background-image: var(--mica-tint);
-      background-attachment: fixed;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+      font-size: 13.5px;
+      line-height: 1.45;
       -webkit-font-smoothing: antialiased;
-      user-select: none;
     }
 
-    /* App Shell: WinUI 3 NavigationView */
-    .app-window {
-      display: flex;
-      height: 100vh;
-      overflow: hidden;
-    }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(128, 128, 128, 0.22); border-radius: 99px; }
 
-    /* Left Pane (NavigationView) */
-    .nav-pane {
-      width: 260px;
-      flex-shrink: 0;
-      display: flex;
-      flex-direction: column;
-      padding: 12px 8px 10px;
-      gap: 4px;
-      transition: width 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-      background: transparent;
-    }
-    .nav-pane.collapsed {
-      width: 56px;
-    }
-    .nav-pane.collapsed .nav-hide-collapsed {
-      display: none !important;
-    }
-
-    .nav-header {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 4px 4px 8px;
-      min-height: 44px;
-    }
-    .hamburger-btn {
-      width: 40px;
-      height: 36px;
-      border: 0;
-      border-radius: 4px;
-      background: transparent;
-      color: var(--text-primary);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      flex-shrink: 0;
-      transition: background 0.1s;
-    }
-    .hamburger-btn:hover { background: var(--subtle-hover); }
-    .hamburger-btn:active { background: var(--subtle-pressed); }
-
-    .app-title-wrap {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      min-width: 0;
-    }
-    .app-icon {
-      width: 22px;
-      height: 22px;
-      border-radius: 5px;
-      background: linear-gradient(135deg, var(--accent), #8b5cf6);
-      color: #fff;
-      font-size: 11px;
-      font-weight: 700;
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-    }
-    .app-title {
-      font-size: 13px;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    /* WinUI 3 AutoSuggestBox (Search) */
-    .nav-search {
-      padding: 0 4px 8px;
-    }
-    .win-input-wrap {
-      position: relative;
-      display: flex;
-      align-items: center;
-    }
-    .win-input-wrap .input-icon {
-      position: absolute;
-      right: 10px;
-      width: 14px;
-      height: 14px;
-      color: var(--text-tertiary);
-      pointer-events: none;
-    }
-
-    /* WinUI 3 NavigationViewItem */
-    .nav-list {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      flex: 1;
-      overflow-y: auto;
-    }
-    .nav-footer {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      padding-top: 8px;
-      border-top: 1px solid var(--stroke-divider);
-    }
-    .nav-item {
-      position: relative;
-      width: 100%;
-      height: 38px;
-      padding: 0 12px;
-      border: 0;
-      border-radius: 4px;
-      background: transparent;
-      color: var(--text-primary);
-      font-family: inherit;
-      font-size: 14px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      cursor: pointer;
-      text-align: left;
-      transition: background 0.1s;
-    }
-    .nav-item:hover { background: var(--subtle-hover); }
-    .nav-item:active { background: var(--subtle-pressed); color: var(--text-secondary); }
-    .nav-item.active {
-      background: var(--subtle-hover);
-      font-weight: 600;
-    }
-    /* Iconic WinUI 3 Selection Indicator Pill */
-    .nav-item.active::before {
-      content: "";
-      position: absolute;
-      left: 0;
-      top: 10px;
-      bottom: 10px;
-      width: 3px;
-      border-radius: 99px;
-      background: var(--accent);
-    }
-    .nav-item svg {
-      width: 16px;
-      height: 16px;
-      flex-shrink: 0;
+    .ico {
+      width: 15px;
+      height: 15px;
       stroke: currentColor;
       fill: none;
       stroke-width: 1.65;
       stroke-linecap: round;
       stroke-linejoin: round;
+      flex-shrink: 0;
     }
-    .nav-item .nav-label {
-      flex: 1;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .nav-badge {
-      font-size: 11px;
-      font-weight: 600;
-      min-width: 18px;
-      height: 18px;
-      padding: 0 5px;
-      border-radius: 999px;
-      background: var(--accent);
-      color: var(--text-on-accent);
-      display: inline-grid;
-      place-items: center;
-    }
-    .nav-badge.subtle {
-      background: var(--ctrl-fill);
-      color: var(--text-secondary);
-    }
-
-    /* Main Content Surface (WinUI 3 Rounded Layer Sheet) */
-    .content-host {
-      flex: 1;
-      min-width: 0;
-      margin: 8px 8px 0 0;
-      background: var(--layer-alt);
-      border: 1px solid var(--stroke-divider);
-      border-bottom: 0;
-      border-radius: 8px 8px 0 0;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
+    .ico-sm { width: 13px; height: 13px; }
+    .mono {
+      font-family: "SF Mono", "Cascadia Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
     }
 
     .page-scroll {
-      flex: 1;
+      height: 100vh;
       overflow-y: auto;
-      padding: 28px 36px 48px;
+      padding: 28px 34px 40px;
     }
-    .page-container {
+    .page {
       max-width: 1080px;
       margin: 0 auto;
     }
 
-    /* Page Header */
-    .page-header {
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* Clean Single-Row Page Header */
+    .header {
       display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
+      align-items: center;
       justify-content: space-between;
       gap: 16px;
-      margin-bottom: 20px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
     }
-    .page-title {
-      font-family: "Segoe UI Variable Display", "Segoe UI", -apple-system, sans-serif;
-      font-size: 28px;
-      font-weight: 600;
-      line-height: 36px;
-      margin: 0;
-      letter-spacing: -0.015em;
+    .title {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
     }
-    .page-subtitle {
-      margin: 4px 0 0;
-      font-size: 13px;
-      color: var(--text-secondary);
-    }
-    .header-actions {
+    .header-right {
       display: flex;
       align-items: center;
       gap: 8px;
+      flex-wrap: wrap;
     }
 
-    /* WinUI 3 InfoBar */
-    .infobar {
-      display: none;
-      align-items: center;
-      gap: 12px;
-      padding: 12px 16px;
-      border-radius: 6px;
-      border: 1px solid var(--stroke-ctrl);
-      background: var(--warn-bg);
-      color: var(--text-primary);
-      margin-bottom: 16px;
-      font-size: 13px;
-    }
-    .infobar.show { display: flex; }
-    .infobar-dot {
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: var(--warn-fg);
-      color: #000;
-      font-size: 11px;
-      font-weight: 800;
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-    }
-
-    /* Compact WinUI 3 Telemetry Strip (4 Fluent Cards) */
-    .metrics-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
-      margin-bottom: 24px;
-    }
-    @media (max-width: 960px) {
-      .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-    .metric-card {
-      background: var(--card-bg);
-      border: 1px solid var(--stroke-ctrl);
-      border-radius: 8px;
-      padding: 14px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .metric-head {
+    /* Minimal Filter Bar */
+    .filter-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 12px;
-      color: var(--text-secondary);
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
     }
-    .metric-val {
-      font-size: 20px;
-      font-weight: 600;
-      line-height: 26px;
-      letter-spacing: -0.01em;
-    }
-    .metric-foot {
-      font-size: 12px;
-      color: var(--text-tertiary);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .status-pill {
+    .seg {
       display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 11px;
+      padding: 3px;
+      gap: 2px;
+      border-radius: 8px;
+      background: var(--input);
+      border: 1px solid var(--border);
+    }
+    .seg-btn {
+      height: 26px;
+      padding: 0 12px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: var(--text-dim);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .seg-btn.active {
+      background: var(--card);
+      color: var(--text);
       font-weight: 600;
-      padding: 1px 7px;
-      border-radius: 999px;
-      background: var(--ctrl-fill);
-      color: var(--text-secondary);
-    }
-    .status-pill.ok {
-      background: var(--ok-bg);
-      color: var(--ok-fg);
-    }
-    .status-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: currentColor;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
     }
 
-    /* WinUI 3 Buttons */
-    .win-btn {
-      appearance: none;
+    .search-box {
+      position: relative;
+      width: 220px;
+    }
+    .search-box .ico {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+    .search-input {
+      width: 100%;
       height: 32px;
-      padding: 0 12px;
-      border-radius: 4px;
-      border: 1px solid var(--stroke-ctrl);
-      border-top-color: var(--stroke-ctrl-top);
-      background: var(--ctrl-fill);
-      color: var(--text-primary);
+      padding: 0 10px 0 30px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--input);
+      color: var(--text);
       font-family: inherit;
-      font-size: 13.5px;
-      font-weight: 400;
+      font-size: 12.5px;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); }
+
+    /* Buttons */
+    .btn {
+      height: 32px;
+      padding: 0 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
       cursor: pointer;
-      transition: background 0.08s, border-color 0.08s;
       white-space: nowrap;
+      transition: background 0.12s, border-color 0.12s;
     }
-    .win-btn:hover { background: var(--ctrl-fill-hover); }
-    .win-btn:active { background: var(--ctrl-fill-pressed); color: var(--text-secondary); }
+    .btn:hover:not(:disabled) { background: var(--card-hover); border-color: var(--border-strong); }
+    .btn:disabled { opacity: 0.45; cursor: default; }
 
-    .win-btn.accent {
+    .btn-primary {
       background: var(--accent);
+      border-color: transparent;
       color: var(--text-on-accent);
-      border-color: rgba(255, 255, 255, 0.08);
       font-weight: 600;
     }
-    .win-btn.accent:hover { background: var(--accent-hover); }
-    .win-btn.accent:active { background: var(--accent-pressed); }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: transparent; }
 
-    .win-btn.subtle {
+    .btn-ok {
+      background: var(--ok-soft);
+      border-color: transparent;
+      color: var(--ok);
+      font-weight: 600;
+    }
+    .btn-ghost {
       background: transparent;
       border-color: transparent;
-      color: var(--text-secondary);
+      color: var(--text-dim);
     }
-    .win-btn.subtle:hover { background: var(--subtle-hover); color: var(--text-primary); }
-    .win-btn.subtle:active { background: var(--subtle-pressed); }
+    .btn-ghost:hover:not(:disabled) { background: var(--card-hover); color: var(--text); }
+    .btn-ghost.danger:hover:not(:disabled) { background: var(--danger-soft); color: var(--danger); }
 
-    .win-btn.danger-soft {
-      background: var(--danger-bg);
-      border-color: rgba(255, 153, 164, 0.25);
-      color: var(--danger-fg);
-      font-weight: 600;
-    }
-    .win-btn.danger-soft:hover { filter: brightness(1.12); }
+    .btn-sm { height: 28px; padding: 0 11px; font-size: 12px; border-radius: 7px; }
+    .btn-icon { width: 28px; height: 28px; padding: 0; border-radius: 7px; }
 
-    .win-btn.icon-only {
-      width: 32px;
-      padding: 0;
-    }
-    .win-btn svg {
-      width: 14px;
-      height: 14px;
-      stroke: currentColor;
-      fill: none;
-      stroke-width: 1.75;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-
-    /* WinUI 3 TextBox & Select */
-    .win-input,
-    .win-select {
-      width: 100%;
-      height: 32px;
-      padding: 4px 10px 5px;
-      border-radius: 4px;
-      border: 1px solid var(--stroke-ctrl);
-      border-bottom: 1.5px solid var(--stroke-ctrl-strong);
-      background: var(--ctrl-fill-input);
-      color: var(--text-primary);
-      font-family: inherit;
-      font-size: 13.5px;
-      outline: none;
-      transition: background 0.1s, border-color 0.1s;
-      user-select: text;
-    }
-    .win-input:hover,
-    .win-select:hover {
-      background: var(--ctrl-fill-hover);
-    }
-    .win-input:focus,
-    .win-select:focus {
-      background: var(--ctrl-fill-input-active);
-      border-bottom: 2px solid var(--accent);
-      padding-bottom: 4px;
-    }
-    .win-input::placeholder { color: var(--text-tertiary); }
-
-    /* WinUI 3 ToggleSwitch */
-    .win-toggle {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      cursor: pointer;
-      font-size: 13.5px;
-      color: var(--text-primary);
-    }
-    .win-toggle input {
-      position: absolute;
-      opacity: 0;
-      width: 0;
-      height: 0;
-    }
-    .toggle-track {
-      width: 40px;
-      height: 20px;
-      border-radius: 10px;
-      border: 1px solid var(--stroke-ctrl-strong);
-      background: transparent;
-      position: relative;
-      transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
-      flex-shrink: 0;
-    }
-    .toggle-thumb {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      background: var(--text-secondary);
-      position: absolute;
-      top: 3px;
-      left: 3px;
-      transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .win-toggle:hover .toggle-track { background: var(--subtle-hover); }
-    .win-toggle:hover .toggle-thumb { transform: scale(1.1); }
-    .win-toggle input:checked + .toggle-track {
-      background: var(--accent);
-      border-color: var(--accent);
-    }
-    .win-toggle input:checked + .toggle-track .toggle-thumb {
-      left: 23px;
-      background: var(--text-on-accent);
-    }
-    .toggle-text {
-      min-width: 28px;
-      font-size: 13px;
-      color: var(--text-secondary);
-    }
-
-    /* Game Cards Grid (WinUI 3 Store / Library Card Style) */
-    .section-heading {
-      font-size: 14px;
-      font-weight: 600;
-      margin: 0 0 12px;
-      color: var(--text-primary);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
+    /* Clean, Calm, Spacious Game Cards (No billboards, no crosshatch, no clutter!) */
     .game-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-      gap: 14px;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 12px;
     }
+
     .game-card {
-      background: var(--card-bg);
-      border: 1px solid var(--stroke-ctrl);
-      border-radius: 8px;
-      overflow: hidden;
       display: flex;
-      flex-direction: column;
-      transition: background 0.12s, border-color 0.12s, transform 0.12s;
+      align-items: center;
+      gap: 13px;
+      padding: 13px 14px;
+      border-radius: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      transition: background 0.14s, border-color 0.14s;
     }
     .game-card:hover {
-      background: var(--card-bg-hover);
-      border-color: var(--stroke-ctrl-top);
+      background: var(--card-hover);
+      border-color: var(--border-strong);
     }
     .game-card.running {
-      border-color: var(--accent);
+      border-color: rgba(52, 211, 153, 0.35);
     }
 
-    .game-cover {
-      position: relative;
-      aspect-ratio: 16 / 9;
-      background-size: cover;
-      background-position: center;
-      border-bottom: 1px solid var(--stroke-divider);
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      padding: 10px;
-    }
-    .game-cover.dmm-art {
-      background:
-        radial-gradient(circle at 85% 20%, rgba(96, 205, 255, 0.25), transparent 55%),
-        linear-gradient(135deg, #1b2838 0%, #242b38 100%);
-    }
-    .game-cover.fanza-art {
-      background:
-        radial-gradient(circle at 85% 20%, rgba(244, 114, 182, 0.24), transparent 55%),
-        linear-gradient(135deg, #2d1d2b 0%, #242230 100%);
-    }
-    [data-theme="light"] .game-cover.dmm-art {
-      background:
-        radial-gradient(circle at 85% 20%, rgba(0, 95, 184, 0.16), transparent 55%),
-        linear-gradient(135deg, #e5eff9 0%, #eef3f8 100%);
-    }
-    [data-theme="light"] .game-cover.fanza-art {
-      background:
-        radial-gradient(circle at 85% 20%, rgba(219, 39, 119, 0.15), transparent 55%),
-        linear-gradient(135deg, #f7e8f0 0%, #f3edf5 100%);
-    }
-    .cover-monogram {
-      position: absolute;
-      inset: 0;
+    .game-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
       display: grid;
       place-items: center;
-      font-family: "Segoe UI Variable Display", sans-serif;
-      font-size: 32px;
+      font-size: 13px;
       font-weight: 700;
-      letter-spacing: 0.04em;
-      color: var(--text-primary);
-      opacity: 0.16;
-      pointer-events: none;
+      color: #fff;
+      flex-shrink: 0;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .game-icon img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
     }
 
-    .tag-chip {
-      position: relative;
-      z-index: 2;
-      font-size: 11px;
-      font-weight: 600;
-      padding: 2px 8px;
-      border-radius: 4px;
-      background: var(--acrylic-bg);
-      backdrop-filter: blur(12px);
-      border: 1px solid var(--stroke-ctrl);
-      color: var(--text-primary);
-    }
-    .tag-chip.live {
-      background: var(--ok-bg);
-      color: var(--ok-fg);
-      border-color: transparent;
-    }
-
-    .game-body {
-      padding: 14px 16px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
+    .game-info {
       flex: 1;
+      min-width: 0;
+      cursor: pointer;
     }
-    .game-title {
-      margin: 0;
-      font-size: 15px;
+    .game-name {
+      font-size: 14px;
       font-weight: 600;
-      line-height: 20px;
-      color: var(--text-primary);
-    }
-    .game-url {
-      font-size: 12px;
-      color: var(--text-tertiary);
+      color: var(--text);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .game-meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
       font-size: 12px;
-      color: var(--text-secondary);
-    }
-    .game-footer {
-      margin-top: auto;
-      padding-top: 8px;
+      color: var(--text-muted);
+      margin-top: 2px;
       display: flex;
       align-items: center;
       gap: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .game-footer .primary-slot { flex: 1; }
+    .tag-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+    .tag-dot.fanza { background: var(--fanza); }
+    .tag-dot.ok { background: var(--ok); }
 
-    /* ==========================================================================
-       WinUI 3 Settings Page (Authentic SettingsCard List)
-       ========================================================================== */
-    .settings-section {
-      margin-bottom: 24px;
-    }
-    .settings-group-title {
-      font-size: 14px;
-      font-weight: 600;
-      margin: 0 0 8px;
-      color: var(--text-primary);
-    }
-    .settings-stack {
+    .game-ops {
       display: flex;
-      flex-direction: column;
+      align-items: center;
       gap: 4px;
-    }
-    .settings-card {
-      background: var(--card-bg);
-      border: 1px solid var(--stroke-ctrl);
-      border-radius: 6px;
-      padding: 14px 18px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 20px;
-      min-height: 64px;
-    }
-    .settings-card.stacked {
-      flex-direction: column;
-      align-items: stretch;
-      gap: 10px;
-    }
-    .sc-left {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      min-width: 0;
-    }
-    .sc-icon {
-      width: 20px;
-      height: 20px;
-      color: var(--text-secondary);
       flex-shrink: 0;
     }
-    .sc-icon svg {
-      width: 20px;
-      height: 20px;
-      stroke: currentColor;
-      fill: none;
-      stroke-width: 1.6;
-      stroke-linecap: round;
-      stroke-linejoin: round;
+    .hover-op {
+      display: none;
     }
-    .sc-title {
-      font-size: 14px;
-      font-weight: 400;
-      color: var(--text-primary);
-      line-height: 20px;
-    }
-    .sc-desc {
-      font-size: 12px;
-      color: var(--text-secondary);
-      line-height: 16px;
-      margin-top: 1px;
-    }
-    .sc-control {
-      flex-shrink: 0;
-      min-width: 160px;
-      display: flex;
-      justify-content: flex-end;
-    }
-    .sc-control.wide { min-width: 280px; }
-    .sc-control.narrow { min-width: 110px; }
-    .sc-row-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-    .settings-save-bar {
-      position: sticky;
-      bottom: 0;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 12px 18px;
-      background: var(--acrylic-bg);
-      backdrop-filter: blur(30px) saturate(140%);
-      border: 1px solid var(--stroke-surface-flyout);
-      border-radius: 8px;
-      margin-top: 16px;
-      box-shadow: var(--shadow-flyout);
-    }
+    .game-card:hover .hover-op { display: inline-flex; }
 
-    /* WinUI 3 ContentDialog */
-    .dialog-backdrop {
+    /* Clean Connected Settings Cards (Sync & Settings Views) */
+    .group { margin-bottom: 24px; }
+    .group-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      padding-left: 2px;
+    }
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .row-card {
+      padding: 14px 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .row-card:first-child { border-radius: 10px 10px 3px 3px; }
+    .row-card:last-child { border-radius: 3px 3px 10px 10px; }
+    .row-card:only-child { border-radius: 10px; }
+    .row-card.col { flex-direction: column; align-items: stretch; gap: 12px; }
+
+    .row-title { font-size: 13.5px; font-weight: 600; }
+    .row-desc { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 680px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+    .label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-dim);
+      margin-bottom: 5px;
+    }
+    .input, .select, .textarea {
+      width: 100%;
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--input);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+    }
+    .textarea {
+      height: 110px;
+      padding: 10px 11px;
+      resize: vertical;
+      font-family: "SF Mono", ui-monospace, monospace;
+      font-size: 12px;
+    }
+    .input:focus, .select:focus, .textarea:focus { border-color: var(--accent); }
+
+    /* Toggle */
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 12.5px;
+      color: var(--text-dim);
+      flex-shrink: 0;
+    }
+    .toggle input { position: absolute; opacity: 0; pointer-events: none; }
+    .toggle-track {
+      width: 36px;
+      height: 20px;
+      border-radius: 99px;
+      background: var(--input);
+      border: 1px solid var(--border-strong);
+      position: relative;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .toggle-thumb {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      transition: transform 0.15s, background 0.15s;
+    }
+    .toggle input:checked + .toggle-track { background: var(--accent); border-color: var(--accent); }
+    .toggle input:checked + .toggle-track .toggle-thumb { transform: translateX(16px); background: var(--text-on-accent); }
+
+    /* Cookie Table */
+    .table-wrap {
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--input);
+      max-height: 220px;
+      overflow: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--card);
+      color: var(--text-muted);
+      text-align: left;
+      padding: 8px 10px;
+      font-weight: 600;
+      border-bottom: 1px solid var(--border);
+    }
+    td { padding: 7px 10px; border-bottom: 1px solid var(--border); color: var(--text-dim); }
+    tr:last-child td { border-bottom: none; }
+
+    /* Modals */
+    .backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.38);
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(5px);
       display: none;
       align-items: center;
       justify-content: center;
       padding: 20px;
       z-index: 200;
     }
-    .dialog-backdrop.open { display: flex; }
-    .content-dialog {
+    .backdrop.open { display: flex; }
+    .dialog {
       width: 100%;
-      max-width: 500px;
-      background: var(--layer-solid);
-      border: 1px solid var(--stroke-surface-flyout);
-      border-radius: 8px;
-      box-shadow: var(--shadow-dialog);
+      max-width: 520px;
+      border-radius: 14px;
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--dialog-shadow);
       overflow: hidden;
-      animation: dialogIn 0.14s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    @keyframes dialogIn {
-      from { opacity: 0; transform: scale(1.03); }
-      to { opacity: 1; transform: scale(1); }
-    }
-    .dialog-body {
-      padding: 24px 24px 20px;
-    }
-    .dialog-title {
-      margin: 0 0 16px;
-      font-family: "Segoe UI Variable Display", sans-serif;
-      font-size: 20px;
-      font-weight: 600;
-      line-height: 28px;
-    }
+    .dialog-body { padding: 20px 22px 16px; }
+    .dialog-title { font-size: 17px; font-weight: 700; margin-bottom: 4px; }
+    .dialog-desc { font-size: 12.5px; color: var(--text-dim); margin-bottom: 16px; }
     .dialog-footer {
-      background: var(--dialog-footer);
-      border-top: 1px solid var(--stroke-divider);
-      padding: 18px 24px;
+      padding: 12px 22px;
+      background: var(--input);
+      border-top: 1px solid var(--border);
       display: flex;
       justify-content: flex-end;
       gap: 8px;
     }
-    .dialog-footer .win-btn { min-width: 108px; }
+    .field { margin-bottom: 12px; }
 
-    .form-field {
-      margin-bottom: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-    .form-field label {
-      font-size: 13px;
-      color: var(--text-primary);
-    }
-    .form-grid-2 {
+    .presets-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      max-height: 360px;
+      overflow-y: auto;
+      margin-top: 12px;
     }
-
-    /* WinUI 3 Floating InfoBar Toast */
-    .toast-bar {
-      position: fixed;
-      right: 24px;
-      bottom: 24px;
-      min-width: 260px;
-      max-width: 420px;
-      padding: 12px 16px;
-      border-radius: 6px;
-      background: var(--acrylic-bg);
-      backdrop-filter: blur(30px) saturate(150%);
-      border: 1px solid var(--stroke-surface-flyout);
-      box-shadow: var(--shadow-flyout);
-      color: var(--text-primary);
-      font-size: 13px;
+    @media (max-width: 620px) { .presets-grid { grid-template-columns: 1fr; } }
+    .preset-item {
       display: flex;
       align-items: center;
       gap: 10px;
+      padding: 10px 11px;
+      border-radius: 10px;
+      background: var(--input);
+      border: 1px solid var(--border);
+    }
+
+    .toast {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      padding: 10px 14px;
+      border-radius: 9px;
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--dialog-shadow);
+      color: var(--text);
+      font-size: 12.5px;
       opacity: 0;
-      transform: translateY(10px);
+      transform: translateY(8px);
       pointer-events: none;
-      transition: all 0.16s ease;
+      transition: opacity 0.15s, transform 0.15s;
       z-index: 300;
     }
-    .toast-bar.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
-    .toast-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--accent);
-      flex-shrink: 0;
-    }
+    .toast.show { opacity: 1; transform: translateY(0); }
 
-    .empty-state {
-      background: var(--card-bg);
-      border: 1px solid var(--stroke-ctrl);
-      border-radius: 8px;
-      padding: 40px 24px;
+    .empty {
+      grid-column: 1 / -1;
+      padding: 48px 20px;
       text-align: center;
-      color: var(--text-secondary);
-    }
-
-    .view-panel { display: none; }
-    .view-panel.active { display: block; }
-
-    /* WinUI 3 Cookie Preview Table & Textarea */
-    .win-textarea {
-      width: 100%;
-      min-height: 160px;
-      padding: 10px 12px;
-      border-radius: 4px;
-      border: 1px solid var(--stroke-ctrl);
-      border-bottom: 1.5px solid var(--stroke-ctrl-strong);
-      background: var(--ctrl-fill-input);
-      color: var(--text-primary);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 12px;
-      line-height: 1.5;
-      outline: none;
-      resize: vertical;
-      user-select: text;
-    }
-    .win-textarea:focus {
-      background: var(--ctrl-fill-input-active);
-      border-bottom: 2px solid var(--accent);
-    }
-    .cookie-table-wrap {
-      border: 1px solid var(--stroke-ctrl);
-      border-radius: 6px;
-      overflow: hidden;
-      background: var(--card-bg);
-    }
-    .cookie-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12.5px;
-    }
-    .cookie-table th,
-    .cookie-table td {
-      text-align: left;
-      padding: 9px 12px;
-      border-bottom: 1px solid var(--stroke-divider);
-    }
-    .cookie-table th {
-      color: var(--text-secondary);
-      font-weight: 600;
-      background: var(--layer-alt);
-    }
-    .cookie-table tr:last-child td { border-bottom: 0; }
-    .cookie-flag {
-      display: inline-block;
-      font-size: 11px;
-      padding: 1px 6px;
-      border-radius: 4px;
-      background: var(--ctrl-fill);
-      color: var(--text-secondary);
-      margin-right: 4px;
-    }
-    .cookie-flag.accent {
-      background: var(--accent-subtle);
-      color: var(--accent);
+      color: var(--text-dim);
+      border-radius: 12px;
+      border: 1px dashed var(--border-strong);
     }
   </style>
 </head>
 <body>
-  <div class="app-window">
-    <!-- WinUI 3 Left NavigationView -->
-    <aside class="nav-pane" id="nav-pane">
-      <div class="nav-header">
-        <button class="hamburger-btn" id="btn-toggle-nav" title="折叠/展开导航">
-          <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" fill="none" stroke-width="1.5" stroke-linecap="round">
-            <line x1="2" y1="4" x2="14" y2="4"/>
-            <line x1="2" y1="8" x2="14" y2="8"/>
-            <line x1="2" y1="12" x2="14" y2="12"/>
-          </svg>
-        </button>
-        <div class="app-title-wrap nav-hide-collapsed">
-          <div class="app-icon">DG</div>
-          <span class="app-title">DMMGameBrowser</span>
+  <div class="page-scroll">
+    <div class="page">
+
+      <!-- VIEW 1: Clean Game Library -->
+      <section class="view active" id="view-library">
+        <div class="header">
+          <h1 class="title">游戏库</h1>
+          <div class="header-right">
+            <button class="btn" id="btn-open-presets">内置游戏库</button>
+            <button class="btn btn-primary" id="btn-add-game">
+              <svg class="ico ico-sm" viewBox="0 0 16 16"><line x1="8" y1="3" x2="8" y2="13"/><line x1="3" y1="8" x2="13" y2="8"/></svg>
+              添加游戏
+            </button>
+          </div>
         </div>
-      </div>
 
-      <div class="nav-search nav-hide-collapsed">
-        <div class="win-input-wrap">
-          <input class="win-input" id="search-input" type="text" placeholder="搜索游戏..." />
-          <svg class="input-icon" viewBox="0 0 16 16" stroke="currentColor" fill="none" stroke-width="1.5">
-            <circle cx="7" cy="7" r="4.5"/>
-            <line x1="10.5" y1="10.5" x2="14" y2="14"/>
-          </svg>
+        <div class="filter-row">
+          <div class="seg" id="platform-seg">
+            <button class="seg-btn active" data-filter="all">全部</button>
+            <button class="seg-btn" data-filter="dmm">DMM</button>
+            <button class="seg-btn" data-filter="fanza">FANZA</button>
+            <button class="seg-btn" data-filter="running">运行中</button>
+          </div>
+          <div class="search-box">
+            <svg class="ico ico-sm" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+            <input class="search-input" id="search-input" type="text" placeholder="搜索游戏..." />
+          </div>
         </div>
-      </div>
 
-      <nav class="nav-list">
-        <button class="nav-item active" data-view="library" data-filter="all">
-          <svg viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
-          <span class="nav-label nav-hide-collapsed">全部游戏</span>
-          <span class="nav-badge subtle nav-hide-collapsed" id="count-all">0</span>
-        </button>
+        <div class="game-grid" id="game-grid"></div>
+      </section>
 
-        <button class="nav-item" data-view="library" data-filter="dmm">
-          <svg viewBox="0 0 16 16"><path d="M3 4.5h10a1.5 1.5 0 0 1 1.5 1.5v4A1.5 1.5 0 0 1 13 11.5H3A1.5 1.5 0 0 1 1.5 10V6A1.5 1.5 0 0 1 3 4.5z"/><line x1="5" y1="7" x2="5" y2="9"/><line x1="4" y1="8" x2="6" y2="8"/><circle cx="11" cy="7.5" r="0.6"/><circle cx="12.2" cy="8.7" r="0.6"/></svg>
-          <span class="nav-label nav-hide-collapsed">DMM GAMES</span>
-          <span class="nav-badge subtle nav-hide-collapsed" id="count-dmm">0</span>
-        </button>
+      <!-- VIEW 2: Sync & Cookie -->
+      <section class="view" id="view-sync">
+        <div class="header">
+          <h1 class="title">同步与 Cookie</h1>
+          <div class="header-right">
+            <button class="btn" id="btn-sync-pull">拉取并注入</button>
+            <button class="btn btn-primary" id="btn-sync-push">加密推送</button>
+          </div>
+        </div>
 
-        <button class="nav-item" data-view="library" data-filter="fanza">
-          <svg viewBox="0 0 16 16"><polygon points="8 2 9.9 5.8 14 6.4 11 9.3 11.7 13.4 8 11.4 4.3 13.4 5 9.3 2 6.4 6.1 5.8 8 2"/></svg>
-          <span class="nav-label nav-hide-collapsed">FANZA GAMES</span>
-          <span class="nav-badge subtle nav-hide-collapsed" id="count-fanza">0</span>
-        </button>
-
-        <button class="nav-item" data-view="library" data-filter="running">
-          <svg viewBox="0 0 16 16"><polygon points="5 3 13 8 5 13 5 3"/></svg>
-          <span class="nav-label nav-hide-collapsed">正在运行</span>
-          <span class="nav-badge nav-hide-collapsed" id="count-running" style="display:none">0</span>
-        </button>
-
-        <button class="nav-item" data-view="sync">
-          <svg viewBox="0 0 16 16"><path d="M12.8 6.5A4.8 4.8 0 0 0 3.7 5.2"/><polyline points="13.2 3.5 13 6.7 9.8 6.5"/><path d="M3.2 9.5a4.8 4.8 0 0 0 9.1 1.3"/><polyline points="2.8 12.5 3 9.3 6.2 9.5"/></svg>
-          <span class="nav-label nav-hide-collapsed">同步与 Cookie</span>
-        </button>
-      </nav>
-
-      <div class="nav-footer">
-        <button class="nav-item" id="btn-theme-toggle" title="切换深色/浅色 Mica 主题">
-          <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3.2"/><line x1="8" y1="1.5" x2="8" y2="3"/><line x1="8" y1="13" x2="8" y2="14.5"/><line x1="1.5" y1="8" x2="3" y2="8"/><line x1="13" y1="8" x2="14.5" y2="8"/></svg>
-          <span class="nav-label nav-hide-collapsed" id="theme-label">浅色外观</span>
-        </button>
-        <button class="nav-item" data-view="settings">
-          <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.3"/><path d="M13.3 9.7a1.1 1.1 0 0 0 .2 1.2l.1.1a1.3 1.3 0 0 1-1.8 1.8l-.1-.1a1.1 1.1 0 0 0-1.2-.2 1.1 1.1 0 0 0-.7 1v.2a1.3 1.3 0 0 1-2.6 0v-.1a1.1 1.1 0 0 0-.7-1 1.1 1.1 0 0 0-1.2.2l-.1.1a1.3 1.3 0 1 1-1.8-1.8l.1-.1a1.1 1.1 0 0 0 .2-1.2 1.1 1.1 0 0 0-1-.7h-.2a1.3 1.3 0 0 1 0-2.6h.1a1.1 1.1 0 0 0 1-.7 1.1 1.1 0 0 0-.2-1.2l-.1-.1a1.3 1.3 0 1 1 1.8-1.8l.1.1a1.1 1.1 0 0 0 1.2.2h.1a1.1 1.1 0 0 0 .6-1v-.2a1.3 1.3 0 0 1 2.6 0v.1a1.1 1.1 0 0 0 .7 1 1.1 1.1 0 0 0 1.2-.2l.1-.1a1.3 1.3 0 1 1 1.8 1.8l-.1.1a1.1 1.1 0 0 0-.2 1.2v.1a1.1 1.1 0 0 0 1 .6h.2a1.3 1.3 0 0 1 0 2.6h-.1a1.1 1.1 0 0 0-1 .7z"/></svg>
-          <span class="nav-label nav-hide-collapsed">设置</span>
-        </button>
-      </div>
-    </aside>
-
-    <!-- Main Rounded Content Canvas -->
-    <main class="content-host">
-      <div class="page-scroll">
-        <div class="page-container">
-
-          <!-- VIEW 1: Game Library -->
-          <section class="view-panel active" id="view-library">
-            <div class="page-header">
-              <div>
-                <h1 class="page-title" id="library-heading">游戏库</h1>
-                <p class="page-subtitle" id="meta-line">C++20 Core · CEF Alloy · Bun Desktop</p>
-              </div>
-              <div class="header-actions">
-                <button class="win-btn" id="btn-refresh">
-                  <svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7"/><polyline points="13.5 2.5 13.5 5.5 10.5 5.5"/></svg>
-                  刷新
-                </button>
-                <button class="win-btn" id="btn-open-presets">
-                  <svg viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
-                  内置热门游戏
-                </button>
-                <button class="win-btn accent" id="btn-add-game">
-                  <svg viewBox="0 0 16 16"><line x1="8" y1="3" x2="8" y2="13"/><line x1="3" y1="8" x2="13" y2="8"/></svg>
-                  添加游戏
-                </button>
-              </div>
-            </div>
-
-            <div class="infobar" id="cef-warn">
-              <div class="infobar-dot">!</div>
-              <span>尚未检测到已编译的 CEF Alloy 应用包，请先在项目根目录运行 <code>bun run build:cef</code>。</span>
-            </div>
-
-            <!-- Fluent Metrics Strip -->
-            <div class="metrics-grid">
-              <div class="metric-card">
-                <div class="metric-head">
-                  <span>分流代理</span>
-                  <span class="status-pill" id="proxy-pill"><span class="status-dot"></span><span id="proxy-pill-text">未启用</span></span>
-                </div>
-                <div class="metric-val" id="proxy-status">直连模式</div>
-                <div class="metric-foot" id="proxy-sub">可在「设置」配置上游日区代理</div>
-              </div>
-
-              <div class="metric-card">
-                <div class="metric-head">
-                  <span>游戏物理内存</span>
-                  <span class="status-pill" id="mem-pill">空闲</span>
-                </div>
-                <div class="metric-val" id="mem-game">0 MB</div>
-                <div class="metric-foot" id="mem-sub">启动器常驻 -- MB</div>
-              </div>
-
-              <div class="metric-card">
-                <div class="metric-head"><span>隔离资源占用</span></div>
-                <div class="metric-val" id="storage-total">0 KB</div>
-                <div class="metric-foot" id="storage-path">加载中...</div>
-              </div>
-
-              <div class="metric-card">
-                <div class="metric-head"><span>C++ 拦截与分流</span></div>
-                <div class="metric-val" id="traffic-total">0 / 0</div>
-                <div class="metric-foot" id="traffic-sub">代理 0 · 直连 0 · 拦截 0</div>
-              </div>
-            </div>
-
-            <div class="section-heading">
-              <span id="grid-caption">已收藏的游戏</span>
-              <span style="font-size:12px;font-weight:400;color:var(--text-tertiary)">
-                快捷键：F11 / Alt+Enter 全屏 · Ctrl+Shift+E 抓游戏源直开 · Ctrl+1 贴合1:1 · Ctrl+2 适配/拉满 · Ctrl+M 静音 · +Shift+D 脱壳 · +Shift+T 置顶 · +Shift+H 老板键 · +Shift+S 截图
-              </span>
-            </div>
-            <div class="game-grid" id="game-grid"></div>
-          </section>
-
-          <!-- VIEW 2: Cookie Export/Import & E2E Multi-Device Sync -->
-          <section class="view-panel" id="view-sync">
-            <div class="page-header">
-              <div>
-                <h1 class="page-title">同步与 Cookie</h1>
-                <p class="page-subtitle">通过 C++ CefCookieManager 精准读写 HttpOnly 登录态，使用 AES-256-GCM 端到端加密同步</p>
-              </div>
-              <div class="header-actions">
-                <button class="win-btn" id="btn-sync-pull">↓ 拉取并注入登录态</button>
-                <button class="win-btn accent" id="btn-sync-push">↑ 加密推送同步</button>
-              </div>
-            </div>
-
-            <div class="settings-section">
-              <h2 class="settings-group-title">多端加密同步（配置 + 白名单 Cookie，绝不同步大资源缓存）</h2>
-              <form id="sync-form">
-                <div class="settings-stack">
-                  <div class="settings-card stacked">
-                    <div class="sc-row-2">
-                      <div>
-                        <div class="sc-title" style="margin-bottom:4px">同步后端</div>
-                        <div class="sc-desc" style="margin-bottom:8px">支持本地云盘目录（iCloud / OneDrive / Syncthing）或 WebDAV</div>
-                        <select class="win-select" id="sync-mode">
-                          <option value="file">本地云盘加密文件 (iCloud / OneDrive / Syncthing)</option>
-                          <option value="webdav">WebDAV 云端 (坚果云 / Alist / Nextcloud)</option>
-                        </select>
-                      </div>
-                      <div>
-                        <div class="sc-title" style="margin-bottom:4px">目标 Profile 分组</div>
-                        <div class="sc-desc" style="margin-bottom:8px">同步时导出/注入哪个隔离目录的 DMM/FANZA Cookie</div>
-                        <select class="win-select" id="sync-profile"></select>
-                      </div>
-                    </div>
+        <form id="sync-form">
+          <div class="group">
+            <div class="group-title">AES-256-GCM 多端加密同步</div>
+            <div class="stack">
+              <div class="row-card col">
+                <div class="grid-2">
+                  <div>
+                    <label class="label" for="sync-mode">同步方式</label>
+                    <select class="select" id="sync-mode">
+                      <option value="file">本地云盘文件 (iCloud / OneDrive / Syncthing)</option>
+                      <option value="webdav">WebDAV (坚果云 / Alist / Nextcloud)</option>
+                    </select>
                   </div>
-
-                  <div class="settings-card stacked">
-                    <div class="sc-row-2">
-                      <div>
-                        <div class="sc-title" style="margin-bottom:4px">端到端加密口令 (PBKDF2 + AES-256-GCM)</div>
-                        <div class="sc-desc" style="margin-bottom:8px">所有设备需填写相同口令，云端仅存储密文</div>
-                        <input class="win-input" id="sync-passphrase" type="password" placeholder="输入主加密口令..." />
-                      </div>
-                      <div>
-                        <div class="sc-title" style="margin-bottom:4px">当前设备名称</div>
-                        <div class="sc-desc" style="margin-bottom:8px">用于标识同步包来源设备</div>
-                        <input class="win-input" id="sync-device" type="text" placeholder="MacBook-Air" />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="settings-card stacked" id="sync-file-box">
-                    <div>
-                      <div class="sc-title">加密同步文件路径</div>
-                      <div class="sc-desc">建议指到 iCloud Drive / OneDrive / Syncthing 同步目录里的 <code>sync.enc.json</code></div>
-                    </div>
-                    <input class="win-input" id="sync-file-path" type="text" />
-                  </div>
-
-                  <div class="settings-card stacked" id="sync-webdav-box" style="display:none">
-                    <div>
-                      <div class="sc-title" style="margin-bottom:4px">WebDAV 文件完整 URL</div>
-                      <div class="sc-desc" style="margin-bottom:8px">例如 https://dav.jianguoyun.com/dav/DMMGameBrowser/sync.enc.json</div>
-                      <input class="win-input" id="sync-webdav-url" type="url" placeholder="https://dav.example.com/dgb/sync.enc.json" />
-                    </div>
-                    <div class="sc-row-2">
-                      <div>
-                        <div class="sc-title" style="margin-bottom:4px">WebDAV 用户名</div>
-                        <input class="win-input" id="sync-webdav-user" type="text" />
-                      </div>
-                      <div>
-                        <div class="sc-title" style="margin-bottom:4px">WebDAV 密码 / 应用专用密码</div>
-                        <input class="win-input" id="sync-webdav-pass" type="password" />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="settings-card">
-                    <div>
-                      <div class="sc-title">关闭游戏窗口后自动加密推送同步</div>
-                      <div class="sc-desc">每次关掉游戏后自动导出最新 DMM/FANZA 登录态并 AES-256-GCM 推送到上述同步目标</div>
-                    </div>
-                    <label class="win-toggle">
-                      <input id="sync-auto-exit" type="checkbox" />
-                      <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                      <span class="toggle-text" data-toggle-label="sync-auto-exit">关</span>
-                    </label>
-                  </div>
-
-                  <div class="settings-card">
-                    <div>
-                      <div class="sc-title" id="sync-last-time">尚未同步过</div>
-                      <div class="sc-desc">点击保存同步配置后，可随时一键推送或拉取</div>
-                    </div>
-                    <button type="submit" class="win-btn">保存同步配置</button>
+                  <div>
+                    <label class="label" for="sync-profile">目标 Profile 分组</label>
+                    <select class="select" id="sync-profile"></select>
                   </div>
                 </div>
-              </form>
-            </div>
-
-            <div class="settings-section">
-              <div class="section-heading">
-                <span>Profile 白名单 Cookie 检查与手动导出/注入</span>
-                <div style="display:flex;gap:8px;align-items:center">
-                  <select class="win-select" id="cookie-inspect-profile" style="width:170px"></select>
-                  <button class="win-btn" id="btn-cookie-scan">扫描 Cookie</button>
-                  <button class="win-btn" id="btn-cookie-download">导出 JSON</button>
-                  <button class="win-btn accent" id="btn-cookie-import-open">注入 JSON</button>
+                <div class="grid-2">
+                  <div>
+                    <label class="label" for="sync-passphrase">加密口令</label>
+                    <input class="input" id="sync-passphrase" type="password" placeholder="多端保持一致" />
+                  </div>
+                  <div>
+                    <label class="label" for="sync-device">设备名</label>
+                    <input class="input" id="sync-device" type="text" placeholder="Mac / PC" />
+                  </div>
+                </div>
+                <div id="sync-file-box">
+                  <label class="label" for="sync-file-path">加密文件路径</label>
+                  <input class="input mono" id="sync-file-path" type="text" />
+                </div>
+                <div id="sync-webdav-box" style="display:none">
+                  <div class="field">
+                    <label class="label" for="sync-webdav-url">WebDAV URL</label>
+                    <input class="input mono" id="sync-webdav-url" type="url" placeholder="https://dav.jianguoyun.com/dav/DMMGameBrowser/sync.enc.json" />
+                  </div>
+                  <div class="grid-2">
+                    <div>
+                      <label class="label" for="sync-webdav-user">用户名</label>
+                      <input class="input" id="sync-webdav-user" type="text" />
+                    </div>
+                    <div>
+                      <label class="label" for="sync-webdav-pass">密码 / 应用密码</label>
+                      <input class="input" id="sync-webdav-pass" type="password" />
+                    </div>
+                  </div>
                 </div>
               </div>
+              <div class="row-card">
+                <div>
+                  <div class="row-title">关闭游戏标签后自动推送同步</div>
+                  <div class="row-desc" id="sync-last-time">仅同步配置与白名单 Cookie，不上传大体积缓存</div>
+                </div>
+                <label class="toggle">
+                  <input id="sync-auto-exit" type="checkbox" />
+                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                </label>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;margin-bottom:24px">
+            <button type="submit" class="btn btn-primary">保存同步配置</button>
+          </div>
+        </form>
 
-              <div class="cookie-table-wrap">
-                <table class="cookie-table">
-                  <thead>
-                    <tr>
-                      <th>名称</th>
-                      <th>域名</th>
-                      <th>属性</th>
-                      <th>脱敏值预览</th>
-                    </tr>
-                  </thead>
+        <div class="group">
+          <div class="group-title">Cookie 检视与手动导入导出</div>
+          <div class="stack">
+            <div class="row-card col">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                <select class="select" id="cookie-inspect-profile" style="width:180px;height:30px"></select>
+                <div style="display:flex;gap:8px">
+                  <button class="btn btn-sm" id="btn-cookie-scan">扫描登录态</button>
+                  <button class="btn btn-sm" id="btn-cookie-download">导出 JSON</button>
+                  <button class="btn btn-sm btn-primary" id="btn-cookie-import-open">粘贴注入</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>名称</th><th>域名</th><th>属性</th><th>脱敏值</th></tr></thead>
                   <tbody id="cookie-tbody">
-                    <tr>
-                      <td colspan="4" style="color:var(--text-tertiary);text-align:center;padding:24px">
-                        点击「扫描 Cookie」通过 C++ CefCookieManager 无窗读取当前 Profile 中的 DMM / FANZA 白名单登录态
-                      </td>
-                    </tr>
+                    <tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text-muted)">点击「扫描登录态」查看白名单 Cookie</td></tr>
                   </tbody>
                 </table>
               </div>
             </div>
-          </section>
+          </div>
+        </div>
+      </section>
 
-          <!-- VIEW 3: WinUI 3 Native Settings Page -->
-          <section class="view-panel" id="view-settings">
-            <div class="page-header">
-              <div>
-                <h1 class="page-title">设置</h1>
-                <p class="page-subtitle">独立资源隔离路径、内置 DMM/FANZA 域名分流代理与低内存 CEF Alloy 参数</p>
+      <!-- VIEW 3: Settings (Technical info lives cleanly here!) -->
+      <section class="view" id="view-settings">
+        <div class="header">
+          <h1 class="title">设置</h1>
+        </div>
+
+        <form id="settings-form">
+          <div class="group">
+            <div class="group-title">内置分流代理</div>
+            <div class="stack">
+              <div class="row-card">
+                <div>
+                  <div class="row-title">启用 DMM / FANZA 分流代理</div>
+                  <div class="row-desc">仅作用于本软件，不修改系统全局代理</div>
+                </div>
+                <label class="toggle">
+                  <input id="s-proxy-enabled" type="checkbox" />
+                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                </label>
+              </div>
+              <div class="row-card col">
+                <div class="grid-2">
+                  <div>
+                    <label class="label" for="s-proxy-upstream">上游日区代理 (HTTP / SOCKS5)</label>
+                    <div style="display:flex;gap:6px">
+                      <input class="input mono" id="s-proxy-upstream" type="text" placeholder="http://127.0.0.1:7890" style="flex:1;min-width:0" />
+                      <button type="button" class="btn" id="btn-detect-proxy" title="自动扫描本机 Clash / Mihomo / v2ray / Surge 代理端口">自动探测</button>
+                    </div>
+                  </div>
+                  <div>
+                    <label class="label" for="s-proxy-port">本地监听端口</label>
+                    <input class="input mono" id="s-proxy-port" type="number" min="1024" max="65535" />
+                  </div>
+                </div>
+                <div>
+                  <label class="label" for="s-proxy-domains">额外代理域名后缀（逗号分隔）</label>
+                  <input class="input mono" id="s-proxy-domains" type="text" placeholder="cloudfront.net" />
+                </div>
+              </div>
+              <div class="row-card">
+                <div>
+                  <div class="row-title">仅 DMM / FANZA 相关域名走代理</div>
+                </div>
+                <label class="toggle">
+                  <input id="s-proxy-dmmonly" type="checkbox" />
+                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                </label>
+              </div>
+              <div class="row-card">
+                <div>
+                  <div class="row-title">C++ 底层广告与追踪器拦截</div>
+                </div>
+                <label class="toggle">
+                  <input id="s-proxy-adblock" type="checkbox" />
+                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                </label>
               </div>
             </div>
+          </div>
 
-            <form id="settings-form">
-              <!-- Group 1: Storage -->
-              <div class="settings-section">
-                <h2 class="settings-group-title">资源存储与便携隔离</h2>
-                <div class="settings-stack">
-                  <div class="settings-card">
-                    <div>
-                      <div class="sc-title" id="storage-mode-title">便携模式（零系统盘写入）</div>
-                      <div class="sc-desc" id="storage-mode-desc">当前数据根目录加载中...</div>
-                    </div>
-                    <span class="status-pill ok" id="storage-mode-pill">便携 ./data</span>
-                  </div>
+          <div class="group">
+            <div class="group-title">便携存储与隔离目录</div>
+            <div class="stack">
+              <div class="row-card col">
+                <div>
+                  <div class="row-title">游戏缓存与 Profile 根目录</div>
+                  <div class="row-desc mono" id="s-profiles-resolved">加载中...</div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <input class="input mono" id="s-profiles-dir" type="text" style="flex:1;min-width:220px" />
+                  <button type="button" class="btn" id="btn-migrate-storage">迁移数据</button>
+                </div>
+              </div>
+              <div class="row-card col">
+                <label class="label" for="s-screenshots-dir">截图保存目录</label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <input class="input mono" id="s-screenshots-dir" type="text" style="flex:1;min-width:220px" />
+                  <button type="button" class="btn" id="btn-open-screenshots">打开目录</button>
+                </div>
+              </div>
+            </div>
+          </div>
 
-                  <div class="settings-card stacked">
-                    <div class="sc-left">
-                      <div class="sc-icon">
-                        <svg viewBox="0 0 20 20"><path d="M2.5 5.5A1.5 1.5 0 0 1 4 4h3.8l1.7 1.8H16A1.5 1.5 0 0 1 17.5 7.3v7.2A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5v-9z"/></svg>
-                      </div>
-                      <div>
-                        <div class="sc-title">独立 Profile 根目录（支持相对路径 ./profiles 或任意盘符绝对路径）</div>
-                        <div class="sc-desc" id="s-profiles-resolved">实际路径加载中...</div>
-                      </div>
-                    </div>
-                    <div style="display:flex;gap:8px;align-items:center">
-                      <input class="win-input" id="s-profiles-root" type="text" required />
-                      <button type="button" class="win-btn" id="btn-migrate-profiles" title="把现有游戏缓存与登录态完整拷贝到输入框里的新目录">迁移现有数据</button>
-                    </div>
+          <div class="group">
+            <div class="group-title">内核与性能</div>
+            <div class="stack">
+              <div class="row-card col">
+                <div class="grid-3">
+                  <div>
+                    <label class="label" for="s-cache-mb">HTTP 缓存上限 (MB)</label>
+                    <input class="input mono" id="s-cache-mb" type="number" min="32" max="2048" />
                   </div>
-                  <div class="settings-card stacked">
-                    <div>
-                      <div class="sc-title">游戏截图保存目录 (Cmd/Ctrl + Shift + S)</div>
-                      <div class="sc-desc">默认相对路径 ./screenshots（随便携文件夹一起移动）</div>
+                  <div>
+                    <label class="label" for="s-v8-mb">V8 堆上限 (MB)</label>
+                    <input class="input mono" id="s-v8-mb" type="number" min="256" max="4096" />
+                  </div>
+                  <div>
+                    <label class="label">省内存优化</label>
+                    <div style="height:34px;display:flex;align-items:center">
+                      <label class="toggle">
+                        <input id="s-low-mem" type="checkbox" />
+                        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                      </label>
                     </div>
-                    <input class="win-input" id="s-screenshots-dir" type="text" />
                   </div>
                 </div>
               </div>
-
-              <!-- Group 2: Split Proxy -->
-              <div class="settings-section">
-                <h2 class="settings-group-title">内置 DMM / FANZA 域名分流代理</h2>
-                <div class="settings-stack">
-                  <div class="settings-card">
-                    <div class="sc-left">
-                      <div class="sc-icon">
-                        <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><line x1="2.5" y1="10" x2="17.5" y2="10"/><path d="M10 2.5a11 11 0 0 1 0 15M10 2.5a11 11 0 0 0 0 15"/></svg>
-                      </div>
-                      <div>
-                        <div class="sc-title">启用内置分流代理</div>
-                        <div class="sc-desc">自动启动本地 HTTP/CONNECT 代理并注入所有 CEF 游戏窗口，不修改系统全局代理</div>
-                      </div>
-                    </div>
-                    <label class="win-toggle">
-                      <input id="s-proxy-enabled" type="checkbox" />
-                      <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                      <span class="toggle-text" data-toggle-label="s-proxy-enabled">关</span>
-                    </label>
-                  </div>
-
-                  <div class="settings-card stacked">
-                    <div class="sc-row-2">
-                      <div>
-                        <div class="sc-title" style="margin-bottom:4px">上游日区代理地址</div>
-                        <div class="sc-desc" style="margin-bottom:8px">支持 http:// 与 socks5://（可含用户名密码）</div>
-                        <input class="win-input" id="s-proxy-upstream" type="text" placeholder="http://127.0.0.1:7890" />
-                      </div>
-                      <div>
-                        <div class="sc-title" style="margin-bottom:4px">本地分流监听端口</div>
-                        <div class="sc-desc" style="margin-bottom:8px">仅绑定 127.0.0.1（填 0 自动分配端口）</div>
-                        <input class="win-input" id="s-proxy-port" type="number" min="0" max="65535" />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="settings-card">
-                    <div class="sc-left">
-                      <div class="sc-icon">
-                        <svg viewBox="0 0 20 20"><polyline points="14 3 17 6 14 9"/><path d="M3 10V9a3 3 0 0 1 3-3h11"/><polyline points="6 17 3 14 6 11"/><path d="M17 10v1a3 3 0 0 1-3 3H3"/></svg>
-                      </div>
-                      <div>
-                        <div class="sc-title">仅分流 DMM / FANZA 域名</div>
-                        <div class="sc-desc">开启后仅 dmm.com / dmm.co.jp 与下方额外域名走日区上游，其余请求直连</div>
-                      </div>
-                    </div>
-                    <label class="win-toggle">
-                      <input id="s-proxy-dmmonly" type="checkbox" />
-                      <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                      <span class="toggle-text" data-toggle-label="s-proxy-dmmonly">开</span>
-                    </label>
-                  </div>
-
-                  <div class="settings-card">
-                    <div class="sc-left">
-                      <div class="sc-icon">
-                        <svg viewBox="0 0 20 20"><path d="M10 2.5l6 2.5v4.8c0 3.8-2.6 6.7-6 7.7-3.4-1-6-3.9-6-7.7V5l6-2.5z"/></svg>
-                      </div>
-                      <div>
-                        <div class="sc-title">代理层启用 C++20 广告拦截</div>
-                        <div class="sc-desc">在建立 TCP 隧道前直接通过 libdgb_core 拦截广告和追踪器域名</div>
-                      </div>
-                    </div>
-                    <label class="win-toggle">
-                      <input id="s-proxy-adblock" type="checkbox" />
-                      <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                      <span class="toggle-text" data-toggle-label="s-proxy-adblock">开</span>
-                    </label>
-                  </div>
-
-                  <div class="settings-card stacked">
-                    <div>
-                      <div class="sc-title">额外走上游代理的域名后缀（逗号分隔）</div>
-                      <div class="sc-desc">如个别游戏厂商的静态资源 CDN 同样限制日本 IP，可在此追加</div>
-                    </div>
-                    <input class="win-input" id="s-proxy-domains" type="text" placeholder="dmm-extension.com, dmmgames.com" />
-                  </div>
+              <div class="row-card">
+                <div>
+                  <div class="row-title">默认启用纯净游戏脱壳</div>
+                  <div class="row-desc">自动去掉 DMM 外壳、横幅与公告栏，直接全画布显示游戏</div>
+                </div>
+                <label class="toggle">
+                  <input id="s-strip-shell" type="checkbox" />
+                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                </label>
+              </div>
+              <div class="row-card">
+                <div>
+                  <div class="row-title">运行状态</div>
+                  <div class="row-desc mono" id="s-runtime-stats">加载中...</div>
                 </div>
               </div>
+            </div>
+          </div>
 
-              <!-- Group 3: CEF Alloy Low Memory -->
-              <div class="settings-section">
-                <h2 class="settings-group-title">CEF Alloy 内核与低内存调优</h2>
-                <div class="settings-stack">
-                  <div class="settings-card">
-                    <div class="sc-left">
-                      <div class="sc-icon">
-                        <svg viewBox="0 0 20 20"><rect x="4" y="4" width="12" height="12" rx="2"/><rect x="7.5" y="7.5" width="5" height="5" rx="0.8"/></svg>
-                      </div>
-                      <div>
-                        <div class="sc-title">低内存单进程合并模式</div>
-                        <div class="sc-desc">禁用站点隔离（防止 DMM 嵌套 iframe 裂变多进程）、关闭 BackForwardCache 并开启 V8 省内存模式</div>
-                      </div>
-                    </div>
-                    <label class="win-toggle">
-                      <input id="s-low-mem" type="checkbox" />
-                      <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                      <span class="toggle-text" data-toggle-label="s-low-mem">开</span>
-                    </label>
-                  </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px">
+            <button type="submit" class="btn btn-primary">保存设置</button>
+          </div>
+        </form>
+      </section>
 
-                  <div class="settings-card">
-                    <div class="sc-left">
-                      <div class="sc-icon">
-                        <svg viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="12" rx="2"/><line x1="2.5" y1="8" x2="17.5" y2="8"/></svg>
-                      </div>
-                      <div>
-                        <div class="sc-title">自动网页脱壳美化</div>
-                        <div class="sc-desc">隐藏 DMM/FANZA 顶栏、推荐栏与广告位，仅居中铺满游戏本体画面</div>
-                      </div>
-                    </div>
-                    <label class="win-toggle">
-                      <input id="s-strip-shell" type="checkbox" />
-                      <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                      <span class="toggle-text" data-toggle-label="s-strip-shell">开</span>
-                    </label>
-                  </div>
-
-                  <div class="settings-card stacked">
-                    <div class="sc-row-2">
-                      <div>
-                        <div class="sc-title" style="margin-bottom:4px">HTTP 临时缓存上限 (MB)</div>
-                        <div class="sc-desc" style="margin-bottom:8px">仅限制临时 HTTP 缓存，不影响 IndexedDB 游戏本体资源</div>
-                        <input class="win-input" id="s-cache-mb" type="number" min="16" max="2048" />
-                      </div>
-                      <div>
-                        <div class="sc-title" style="margin-bottom:4px">V8 堆内存上限 (MB)</div>
-                        <div class="sc-desc" style="margin-bottom:8px">传递给 --max-old-space-size，默认 1024 MB</div>
-                        <input class="win-input" id="s-v8-mb" type="number" min="256" max="4096" />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="settings-card stacked">
-                    <div>
-                      <div class="sc-title">跨端统一 User-Agent</div>
-                      <div class="sc-desc">多设备同步 Cookie 时保持 UA 一致，降低触发 DMM 异地/换设备踢登录概率</div>
-                    </div>
-                    <input class="win-input" id="s-ua" type="text" />
-                  </div>
-                </div>
-              </div>
-
-              <div class="settings-save-bar">
-                <span style="font-size:13px;color:var(--text-secondary)">修改后点击保存，分流代理与路径将立即生效</span>
-                <div style="display:flex;gap:8px">
-                  <button type="button" class="win-btn" id="btn-reset-settings-form">还原当前值</button>
-                  <button type="submit" class="win-btn accent">保存设置</button>
-                </div>
-              </div>
-            </form>
-          </section>
-
-        </div>
-      </div>
-    </main>
+    </div>
   </div>
 
-  <!-- WinUI 3 ContentDialog: Add / Edit Game -->
-  <div class="dialog-backdrop" id="game-modal">
-    <div class="content-dialog">
+  <!-- Add / Edit Game Modal -->
+  <div class="backdrop" id="game-modal">
+    <div class="dialog">
       <form id="game-form">
         <div class="dialog-body">
-          <h2 class="dialog-title" id="game-modal-title">添加游戏</h2>
+          <h2 class="dialog-title" id="modal-title">添加游戏</h2>
+          <p class="dialog-desc">配置启动地址与默认画幅。</p>
           <input type="hidden" id="g-id" />
-
-          <div class="form-field">
-            <label for="g-title">游戏名称</label>
-            <input class="win-input" id="g-title" type="text" required placeholder="例如：艦これ / 千年戦争アイギス" />
+          <div class="field">
+            <label class="label" for="g-title">游戏名称</label>
+            <input class="input" id="g-title" type="text" required placeholder="例如：舰队 Collection" />
           </div>
-
-          <div class="form-field">
-            <label for="g-url">游戏直链 URL</label>
-            <input class="win-input" id="g-url" type="url" required placeholder="https://pc-play.games.dmm.co.jp/play/..." />
+          <div class="field">
+            <label class="label" for="g-url">启动地址</label>
+            <input class="input mono" id="g-url" type="url" required placeholder="https://play.games.dmm.com/game/kancolle" />
           </div>
-
-          <div class="form-grid-2">
-            <div class="form-field">
-              <label for="g-platform">平台</label>
-              <select class="win-select" id="g-platform">
+          <div class="grid-2 field">
+            <div>
+              <label class="label" for="g-platform">平台</label>
+              <select class="select" id="g-platform">
                 <option value="dmm">DMM GAMES</option>
                 <option value="fanza">FANZA GAMES</option>
               </select>
             </div>
-            <div class="form-field">
-              <label for="g-profile">隔离 Profile 分组</label>
-              <input class="win-input" id="g-profile" type="text" placeholder="留空则同平台共享账号" />
+            <div>
+              <label class="label" for="g-profile">Profile 分组</label>
+              <input class="input mono" id="g-profile" type="text" placeholder="留空同平台共享" />
             </div>
           </div>
-
-          <div class="form-field">
-            <label for="g-cover">封面图片 URL（可选）</label>
-            <input class="win-input" id="g-cover" type="url" placeholder="https://..." />
+          <div class="field">
+            <label class="label" for="g-cover">自定义图标/封面 URL（可选）</label>
+            <input class="input" id="g-cover" type="url" placeholder="https://..." />
           </div>
-
-          <div class="form-grid-2">
-            <div class="form-field" style="margin-bottom:8px">
-              <label for="g-width">初始画面宽度（客户区，支持自由拖拽）</label>
-              <input class="win-input" id="g-width" type="number" min="480" max="3840" value="1200" />
+          <div class="grid-2" style="margin-bottom:8px">
+            <div>
+              <label class="label" for="g-width">默认宽度</label>
+              <input class="input mono" id="g-width" type="number" min="480" max="3840" value="1200" />
             </div>
-            <div class="form-field" style="margin-bottom:8px">
-              <label for="g-height">初始画面高度（客户区）</label>
-              <input class="win-input" id="g-height" type="number" min="360" max="2160" value="720" />
+            <div>
+              <label class="label" for="g-height">默认高度</label>
+              <input class="input mono" id="g-height" type="number" min="360" max="2160" value="720" />
             </div>
           </div>
-
-          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
-            <button type="button" class="win-btn subtle" data-preset="1200x720" style="height:26px;font-size:12px">1200×720 (舰これ 5:3)</button>
-            <button type="button" class="win-btn subtle" data-preset="1280x720" style="height:26px;font-size:12px">1280×720 (16:9)</button>
-            <button type="button" class="win-btn subtle" data-preset="1136x640" style="height:26px;font-size:12px">1136×640</button>
-            <button type="button" class="win-btn subtle" data-preset="960x640" style="height:26px;font-size:12px">960×640</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">
+            <button type="button" class="btn btn-sm" data-preset="1200x720">1200×720</button>
+            <button type="button" class="btn btn-sm" data-preset="1280x720">1280×720</button>
+            <button type="button" class="btn btn-sm" data-preset="1136x640">1136×640</button>
+            <button type="button" class="btn btn-sm" data-preset="960x640">960×640</button>
           </div>
-
-          <label class="win-toggle" style="margin-top:4px">
+          <label class="toggle">
             <input id="g-muted" type="checkbox" />
             <span class="toggle-track"><span class="toggle-thumb"></span></span>
-            <span>启动时默认静音（游戏内可随时 Cmd/Ctrl+M 切换）</span>
+            <span>启动时默认静音</span>
           </label>
         </div>
         <div class="dialog-footer">
-          <button type="submit" class="win-btn accent">保存</button>
-          <button type="button" class="win-btn" id="btn-cancel-game">取消</button>
+          <button type="button" class="btn" id="btn-cancel-game">取消</button>
+          <button type="submit" class="btn btn-primary">保存</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- WinUI 3 ContentDialog: Built-in Popular DMM/FANZA Game Presets -->
-  <div class="dialog-backdrop" id="presets-modal">
-    <div class="content-dialog" style="max-width:680px">
+  <!-- Built-in Popular Game Catalog Modal -->
+  <div class="backdrop" id="presets-modal">
+    <div class="dialog" style="max-width:680px">
       <div class="dialog-body">
-        <h2 class="dialog-title">内置热门 DMM / FANZA 游戏库</h2>
-        <p class="page-subtitle" style="margin:-8px 0 14px">
-          点「添加」即可一键加入游戏库；同平台默认共享账号 Profile，登录一次即可通玩。
-        </p>
-        <div id="presets-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;max-height:380px;overflow:auto;padding-right:4px"></div>
+        <h2 class="dialog-title">内置热门游戏库</h2>
+        <p class="dialog-desc">一键添加到游戏库，同平台共享账号登录一次即可通玩。</p>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+          <div class="seg" id="presets-filter">
+            <button type="button" class="seg-btn active" data-pfilter="all">全部</button>
+            <button type="button" class="seg-btn" data-pfilter="dmm">DMM</button>
+            <button type="button" class="seg-btn" data-pfilter="fanza">FANZA</button>
+          </div>
+          <input class="input" id="presets-search" type="text" style="width:200px;height:30px" placeholder="搜索..." />
+        </div>
+        <div class="presets-grid" id="presets-list"></div>
       </div>
       <div class="dialog-footer">
-        <button type="button" class="win-btn accent" id="btn-import-all-presets">一键导入全部未添加游戏</button>
-        <button type="button" class="win-btn" id="btn-close-presets">关闭</button>
+        <button type="button" class="btn" id="btn-close-presets">关闭</button>
+        <button type="button" class="btn btn-primary" id="btn-import-all-presets">全部导入</button>
       </div>
     </div>
   </div>
 
-  <!-- WinUI 3 ContentDialog: Import Cookies JSON -->
-  <div class="dialog-backdrop" id="cookie-import-modal">
-    <div class="content-dialog" style="max-width:580px">
+  <!-- Import Cookie JSON Modal -->
+  <div class="backdrop" id="cookie-import-modal">
+    <div class="dialog">
       <form id="cookie-import-form">
         <div class="dialog-body">
           <h2 class="dialog-title">注入 Cookie JSON</h2>
-          <p class="page-subtitle" style="margin:-8px 0 14px">
-            支持本应用导出的 JSON，或 Chrome 扩展（Cookie-Editor / EditThisCookie）导出的数组格式；非 DMM/FANZA 域名会被 C++ 白名单自动过滤。
-          </p>
-          <div class="form-field">
-            <label for="ci-json">粘贴 Cookie JSON 数组</label>
-            <textarea class="win-textarea" id="ci-json" required placeholder='[{"name":"age_check_done","value":"1","domain":".dmm.co.jp","path":"/","secure":true,"httpOnly":false,"sameSite":"None"}]'></textarea>
-          </div>
+          <p class="dialog-desc">粘贴本应用或 Cookie-Editor 导出的 JSON 数组，非白名单域名会自动过滤。</p>
+          <textarea class="textarea" id="ci-json" required placeholder='[{"name":"age_check_done","value":"1","domain":".dmm.co.jp","path":"/"}]'></textarea>
         </div>
         <div class="dialog-footer">
-          <button type="submit" class="win-btn accent">写入 CEF Profile</button>
-          <button type="button" class="win-btn" id="btn-cancel-cookie-import">取消</button>
+          <button type="button" class="btn" id="btn-cancel-cookie-import">取消</button>
+          <button type="submit" class="btn btn-primary">写入 Profile</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- WinUI 3 Floating InfoBar Toast -->
-  <div class="toast-bar" id="toast">
-    <span class="toast-dot"></span>
-    <span id="toast-text"></span>
-  </div>
+  <div class="toast" id="toast"></div>
 
   <script>
+    // Tasteful, restrained solid-tint icon palette (no neon billboards, no crosshatch!)
+    const ICON_STYLES = {
+      "dmm-games-portal": { bg: "#2b5b84", abbr: "DMM", cat: "官方大厅" },
+      "fanza-games-portal": { bg: "#8c3354", abbr: "FNZ", cat: "官方大厅" },
+      kancolle: { bg: "#264e6b", abbr: "艦C", cat: "舰队策略" },
+      twinklestarknights: { bg: "#4a3b7c", abbr: "星騎", cat: "回合 RPG" },
+      "twinklestarknights-x": { bg: "#873156", abbr: "星X", cat: "回合 RPG" },
+      aigis: { bg: "#6e5328", abbr: "千年", cat: "塔防 RPG" },
+      "aigis-r": { bg: "#823830", abbr: "千R", cat: "塔防 RPG" },
+      "flower-knight-girl": { bg: "#2c614c", abbr: "花騎", cat: "美少女 RPG" },
+      "flower-x": { bg: "#7d3556", abbr: "花X", cat: "美少女 RPG" },
+      tohken: { bg: "#5c2e33", abbr: "刀剣", cat: "育成模拟" },
+      oshirore: { bg: "#344e6e", abbr: "城RE", cat: "塔防 RPG" },
+      misttrain: { bg: "#2e5961", abbr: "霧車", cat: "指令 RPG" },
+      "misttrain-x": { bg: "#6b3157", abbr: "霧X", cat: "指令 RPG" },
+      kamihime: { bg: "#57376e", abbr: "神姫", cat: "回合 RPG" },
+      "kamihime-r": { bg: "#7d2e4c", abbr: "神R", cat: "回合 RPG" },
+    };
+
+    function escapeHtml(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function getIconStyle(g) {
+      if (ICON_STYLES[g.id]) return ICON_STYLES[g.id];
+      const clean = (g.title || "G").replace(/[（(].*$/, "").trim();
+      return {
+        bg: g.platform === "fanza" ? "#823555" : "#355578",
+        abbr: clean.slice(0, 2),
+        cat: g.platform === "fanza" ? "FANZA" : "DMM",
+      };
+    }
+
+    function formatBytes(b) {
+      if (!b || b <= 0) return "0 KB";
+      if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`;
+      if (b < 1024 * 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+      return `${(b / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+    }
+
     let currentState = null;
     let activeView = "library";
     let activeFilter = "all";
     let searchQuery = "";
+    let cachedPresets = [];
+    let presetsFilter = "all";
+    let presetsQuery = "";
     let toastTimer = null;
 
-    // Theme persistence (WinUI 3 Dark / Light Mica)
-    const savedTheme = localStorage.getItem("dgb-theme") || "dark";
-    applyTheme(savedTheme);
-
-    function applyTheme(theme) {
-      document.documentElement.setAttribute("data-theme", theme);
-      localStorage.setItem("dgb-theme", theme);
-      const lbl = document.getElementById("theme-label");
-      if (lbl) lbl.textContent = theme === "dark" ? "浅色外观" : "深色外观";
-    }
-
-    function formatBytes(bytes) {
-      if (!bytes || bytes <= 0) return "0 KB";
-      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
-      if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + " MB";
-      return (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB";
-    }
-
     function showToast(msg) {
-      document.getElementById("toast-text").textContent = msg;
       const el = document.getElementById("toast");
+      el.textContent = msg;
       el.classList.add("show");
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
     }
 
-    async function api(path, options = {}) {
+    async function api(path, opts = {}) {
       const res = await fetch(path, {
         headers: { "Content-Type": "application/json" },
-        ...options,
+        ...opts,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "请求失败");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       return data;
     }
 
-    function syncToggleLabels() {
-      document.querySelectorAll("[data-toggle-label]").forEach((span) => {
-        const id = span.getAttribute("data-toggle-label");
-        const input = document.getElementById(id);
-        if (input) span.textContent = input.checked ? "开" : "关";
+    function switchView(view) {
+      activeView = view;
+      document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+      document.getElementById(`view-${view}`).classList.add("active");
+      if (view === "settings") populateSettingsForm();
+      else if (view === "sync") populateSyncForm();
+      else renderLibrary();
+    }
+
+    function renderLibrary() {
+      if (!currentState) return;
+      const list = currentState.games
+        .filter((g) => {
+          if (activeFilter === "dmm" && g.platform !== "dmm") return false;
+          if (activeFilter === "fanza" && g.platform !== "fanza") return false;
+          if (activeFilter === "running" && !g.running) return false;
+          if (searchQuery) {
+            const q = searchQuery.toLowerCase();
+            return g.title.toLowerCase().includes(q) || g.playUrl.toLowerCase().includes(q);
+          }
+          return true;
+        })
+        .sort((a, b) => Number(b.running) - Number(a.running) || (b.lastPlayedAt || 0) - (a.lastPlayedAt || 0));
+
+      const grid = document.getElementById("game-grid");
+      grid.innerHTML = "";
+      if (list.length === 0) {
+        grid.innerHTML = `<div class="empty">暂无游戏，点右上角「内置游戏库」一键添加</div>`;
+        return;
+      }
+
+      for (const g of list) {
+        const st = getIconStyle(g);
+        const card = document.createElement("div");
+        card.className = "game-card" + (g.running ? " running" : "");
+        card.innerHTML = `
+          <div class="game-icon" style="background:${st.bg}" data-go="${escapeHtml(g.id)}">
+            ${g.coverUrl ? `<img src="${escapeHtml(g.coverUrl)}" alt=""/>` : escapeHtml(st.abbr)}
+          </div>
+          <div class="game-info" data-go="${escapeHtml(g.id)}">
+            <div class="game-name" title="${escapeHtml(g.title)}">${escapeHtml(g.title)}</div>
+            <div class="game-meta">
+              <span class="tag-dot ${g.running ? "ok" : g.platform === "fanza" ? "fanza" : ""}"></span>
+              <span>${g.running ? "运行中" : `${g.platform.toUpperCase()} · ${escapeHtml(st.cat)}`}</span>
+            </div>
+          </div>
+          <div class="game-ops">
+            <button class="btn btn-icon btn-ghost hover-op" data-edit="${escapeHtml(g.id)}" title="编辑">
+              <svg class="ico ico-sm" viewBox="0 0 16 16"><path d="M11.3 2.5l2.2 2.2-7.8 7.8-2.7.5.5-2.7 7.8-7.8z"/></svg>
+            </button>
+            <button class="btn btn-icon btn-ghost danger hover-op" data-del="${escapeHtml(g.id)}" title="移除">
+              <svg class="ico ico-sm" viewBox="0 0 16 16"><path d="M3 4.5h10M6 4.5V3h4v1.5M5 4.5l.6 8.5h4.8l.6-8.5"/></svg>
+            </button>
+            ${
+              g.running
+                ? `<button class="btn btn-sm btn-ok" data-go="${escapeHtml(g.id)}">进入</button>
+                   <button class="btn btn-icon btn-ghost danger" data-stop="${escapeHtml(g.id)}" title="停止游戏">
+                     <svg class="ico ico-sm" viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>
+                   </button>`
+                : `<button class="btn btn-sm btn-primary" data-go="${escapeHtml(g.id)}">启动</button>`
+            }
+          </div>
+        `;
+        grid.appendChild(card);
+      }
+
+      grid.querySelectorAll("[data-go]").forEach((el) => {
+        el.addEventListener("click", () => launchGame(el.dataset.go));
+      });
+      grid.querySelectorAll("[data-stop]").forEach((el) => {
+        el.addEventListener("click", () => stopGame(el.dataset.stop));
+      });
+      grid.querySelectorAll("[data-edit]").forEach((el) => {
+        el.addEventListener("click", () => {
+          const found = currentState.games.find((x) => x.id === el.dataset.edit);
+          if (found) openGameModal(found);
+        });
+      });
+      grid.querySelectorAll("[data-del]").forEach((el) => {
+        el.addEventListener("click", () => deleteGame(el.dataset.del));
       });
     }
 
     function populateSettingsForm() {
       if (!currentState) return;
       const s = currentState.settings;
-      document.getElementById("storage-mode-title").textContent = currentState.portableMode
-        ? "便携模式（默认零 C 盘/系统盘写入，整个文件夹可直接拷走）"
-        : "用户数据目录模式（当前程序目录只读，已自动回退）";
-      document.getElementById("storage-mode-desc").textContent =
-        `数据根目录：${currentState.dataRoot}`;
-      document.getElementById("storage-mode-pill").textContent = currentState.portableMode
-        ? "便携 ./data"
-        : "系统用户目录";
-      document.getElementById("s-profiles-resolved").textContent =
-        `当前实际生效路径：${currentState.resolvedProfilesRoot}`;
-      document.getElementById("s-profiles-root").value = s.profilesRootDir;
-      document.getElementById("s-screenshots-dir").value = s.screenshotsDir || "";
-      document.getElementById("s-proxy-enabled").checked = s.proxy.enabled;
-      document.getElementById("s-proxy-upstream").value = s.proxy.upstreamUrl;
-      document.getElementById("s-proxy-port").value = s.proxy.listenPort;
-      document.getElementById("s-proxy-dmmonly").checked = s.proxy.dmmOnly;
-      document.getElementById("s-proxy-adblock").checked = s.proxy.blockAdsInProxy;
-      document.getElementById("s-proxy-domains").value = s.proxy.extraProxyDomains.join(", ");
-      document.getElementById("s-low-mem").checked = s.lowMemoryByDefault;
-      document.getElementById("s-strip-shell").checked = s.stripShellByDefault;
-      document.getElementById("s-cache-mb").value = s.memoryProfile.maxHttpCacheMb;
-      document.getElementById("s-v8-mb").value = s.memoryProfile.v8MaxHeapMb ?? 1024;
-      document.getElementById("s-ua").value = s.memoryProfile.userAgent;
-      syncToggleLabels();
+      document.getElementById("s-proxy-enabled").checked = Boolean(s.proxy.enabled);
+      document.getElementById("s-proxy-upstream").value = s.proxy.upstreamUrl || "";
+      document.getElementById("s-proxy-port").value = s.proxy.listenPort || 17890;
+      document.getElementById("s-proxy-domains").value = (s.proxy.extraProxyDomains || []).join(", ");
+      document.getElementById("s-proxy-dmmonly").checked = Boolean(s.proxy.dmmOnly);
+      document.getElementById("s-proxy-adblock").checked = Boolean(s.proxy.blockAdsInProxy);
+      document.getElementById("s-profiles-dir").value = s.profilesRootDir || "./profiles";
+      document.getElementById("s-profiles-resolved").textContent = currentState.resolvedProfilesRoot;
+      document.getElementById("s-screenshots-dir").value = s.screenshotsDir || "./screenshots";
+      document.getElementById("s-cache-mb").value = s.memoryProfile.maxHttpCacheMb || 128;
+      document.getElementById("s-v8-mb").value = s.memoryProfile.v8MaxHeapMb || 1024;
+      document.getElementById("s-low-mem").checked = Boolean(s.lowMemoryByDefault);
+      document.getElementById("s-strip-shell").checked = Boolean(s.stripShellByDefault);
+      document.getElementById("s-runtime-stats").textContent =
+        `Bun ${currentState.bunVersion} · Core v${currentState.coreVersion} · 启动器 ${currentState.launcherRssMb} MB · 隔离缓存 ${formatBytes(currentState.totalStorageBytes)} · 代理 ${currentState.proxy.proxiedRequests} / 拦截 ${currentState.proxy.blockedRequests}`;
     }
 
     function populateSyncForm() {
       if (!currentState) return;
       const sync = currentState.settings.sync;
       const profiles = currentState.profiles || ["dmm-shared", "fanza-shared"];
-
-      for (const selId of ["sync-profile", "cookie-inspect-profile"]) {
-        const sel = document.getElementById(selId);
-        const prev = sel.value;
+      for (const id of ["sync-profile", "cookie-inspect-profile"]) {
+        const sel = document.getElementById(id);
         sel.innerHTML = "";
         for (const p of profiles) {
           const opt = document.createElement("option");
@@ -1676,9 +1085,8 @@
           opt.textContent = p;
           sel.appendChild(opt);
         }
-        sel.value = prev && profiles.includes(prev) ? prev : sync.defaultProfileId || profiles[0];
+        sel.value = sync.defaultProfileId || profiles[0];
       }
-
       document.getElementById("sync-mode").value = sync.mode || "file";
       document.getElementById("sync-passphrase").value = sync.passphrase || "";
       document.getElementById("sync-device").value = sync.deviceName || "";
@@ -1687,17 +1095,16 @@
       document.getElementById("sync-webdav-user").value = sync.webdavUsername || "";
       document.getElementById("sync-webdav-pass").value = sync.webdavPassword || "";
       document.getElementById("sync-auto-exit").checked = Boolean(sync.autoSyncOnExit);
-      syncToggleLabels();
       document.getElementById("sync-last-time").textContent = sync.lastSyncedAt
         ? `上次同步：${new Date(sync.lastSyncedAt).toLocaleString()}`
-        : "尚未同步过";
-      toggleSyncModeBoxes();
+        : "仅同步配置与白名单 Cookie，不上传大体积缓存";
+      toggleSyncBoxes();
     }
 
-    function toggleSyncModeBoxes() {
-      const mode = document.getElementById("sync-mode").value;
-      document.getElementById("sync-file-box").style.display = mode === "file" ? "flex" : "none";
-      document.getElementById("sync-webdav-box").style.display = mode === "webdav" ? "flex" : "none";
+    function toggleSyncBoxes() {
+      const isFile = document.getElementById("sync-mode").value === "file";
+      document.getElementById("sync-file-box").style.display = isFile ? "block" : "none";
+      document.getElementById("sync-webdav-box").style.display = isFile ? "none" : "block";
     }
 
     function collectSyncForm() {
@@ -1714,607 +1121,338 @@
       };
     }
 
-    function switchView(view, filter) {
-      activeView = view;
-      if (filter) activeFilter = filter;
+    async function refreshState() {
+      try {
+        currentState = await api("/api/state?sampleMemory=0");
+        if (activeView === "library") renderLibrary();
+        else if (activeView === "settings") populateSettingsForm();
+        else if (activeView === "sync") populateSyncForm();
+      } catch {}
+    }
 
-      document.querySelectorAll(".view-panel").forEach((p) => p.classList.remove("active"));
-      document.getElementById(`view-${view}`).classList.add("active");
+    async function launchGame(id) {
+      try {
+        await api(`/api/games/${encodeURIComponent(id)}/launch`, { method: "POST" });
+        await refreshState();
+      } catch (err) { showToast(err.message); }
+    }
 
-      document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
-        const v = btn.dataset.view;
-        const f = btn.dataset.filter;
-        const match = v === view && (view !== "library" || f === activeFilter);
-        btn.classList.toggle("active", match);
+    async function stopGame(id) {
+      try {
+        await api(`/api/games/${encodeURIComponent(id)}/stop`, { method: "POST" });
+        showToast("已停止游戏");
+        await refreshState();
+      } catch (err) { showToast(err.message); }
+    }
+
+    async function deleteGame(id) {
+      try {
+        await api(`/api/games/${encodeURIComponent(id)}`, { method: "DELETE" });
+        showToast("已移除");
+        await refreshState();
+      } catch (err) { showToast(err.message); }
+    }
+
+    // Filter & Search
+    document.querySelectorAll("#platform-seg .seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeFilter = btn.dataset.filter;
+        document.querySelectorAll("#platform-seg .seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        renderLibrary();
       });
+    });
+    document.getElementById("search-input").addEventListener("input", (e) => {
+      searchQuery = e.target.value.trim();
+      renderLibrary();
+    });
 
-      if (view === "settings") {
-        populateSettingsForm();
-      } else if (view === "sync") {
-        populateSyncForm();
-      } else {
-        const titles = {
-          all: "游戏库",
-          dmm: "DMM GAMES",
-          fanza: "FANZA GAMES",
-          running: "正在运行",
-        };
-        document.getElementById("library-heading").textContent = titles[activeFilter] || "游戏库";
-        render();
-      }
+    // Game Modal
+    const gameModal = document.getElementById("game-modal");
+    function openGameModal(g) {
+      document.getElementById("modal-title").textContent = g ? "编辑游戏" : "添加游戏";
+      document.getElementById("g-id").value = g?.id || "";
+      document.getElementById("g-title").value = g?.title || "";
+      document.getElementById("g-url").value = g?.playUrl || "";
+      document.getElementById("g-platform").value = g?.platform || "dmm";
+      document.getElementById("g-profile").value = g?.profileId || "";
+      document.getElementById("g-cover").value = g?.coverUrl || "";
+      document.getElementById("g-width").value = g?.viewport?.width || 1200;
+      document.getElementById("g-height").value = g?.viewport?.height || 720;
+      document.getElementById("g-muted").checked = Boolean(g?.mutedByDefault);
+      gameModal.classList.add("open");
     }
-
-    function render() {
-      if (!currentState) return;
-      const st = currentState;
-
-      document.getElementById("meta-line").textContent =
-        `Bun ${st.bunVersion} · C++20 Core v${st.coreVersion} · CEF Alloy Runtime`;
-      document.getElementById("cef-warn").classList.toggle("show", !st.cefBinaryReady);
-
-      // Nav counts
-      document.getElementById("count-all").textContent = st.games.length;
-      document.getElementById("count-dmm").textContent = st.games.filter((g) => g.platform === "dmm").length;
-      document.getElementById("count-fanza").textContent = st.games.filter((g) => g.platform === "fanza").length;
-      const runBadge = document.getElementById("count-running");
-      runBadge.textContent = st.runningGames.length;
-      runBadge.style.display = st.runningGames.length > 0 ? "inline-grid" : "none";
-
-      // Telemetry cards
-      const proxyPill = document.getElementById("proxy-pill");
-      proxyPill.className = "status-pill" + (st.proxy.running ? " ok" : "");
-      document.getElementById("proxy-pill-text").textContent = st.proxy.running ? "运行中" : "未启用";
-      document.getElementById("proxy-status").textContent = st.proxy.running
-        ? `127.0.0.1:${st.proxy.listenPort}`
-        : "直连模式";
-      document.getElementById("proxy-sub").textContent = st.proxy.running
-        ? `${st.proxy.dmmOnly ? "DMM/FANZA 分流" : "全局游戏代理"} → ${st.proxy.upstreamUrl}`
-        : "可在左侧「设置」开启分流代理";
-
-      const runningMap = new Map(st.runningGames.map((r) => [r.gameId, r]));
-      const totalGameFootprint = st.runningGames.reduce(
-        (acc, r) => acc + (r.memory?.totalFootprintMb ?? r.memory?.totalRssMb ?? 0),
-        0
-      );
-      const memPill = document.getElementById("mem-pill");
-      memPill.className = "status-pill" + (st.runningGames.length > 0 ? " ok" : "");
-      memPill.textContent = st.runningGames.length > 0 ? `${st.runningGames.length} 运行中` : "空闲";
-      document.getElementById("mem-game").textContent = `${totalGameFootprint.toFixed(1)} MB`;
-      document.getElementById("mem-sub").textContent = `启动器常驻 ${st.launcherRssMb} MB · 关窗归零`;
-
-      document.getElementById("storage-total").textContent = formatBytes(st.totalStorageBytes);
-      document.getElementById("storage-path").textContent = st.resolvedProfilesRoot || st.settings.profilesRootDir;
-      document.getElementById("storage-path").title = st.resolvedProfilesRoot || st.settings.profilesRootDir;
-
-      document.getElementById("traffic-total").textContent =
-        `${st.proxy.proxiedRequests} 代理 · ${st.proxy.blockedRequests} 拦截`;
-      document.getElementById("traffic-sub").textContent =
-        `直连 ${st.proxy.directRequests} · 活跃隧道 ${st.proxy.activeTunnels}`;
-
-      // Filter games
-      const q = searchQuery.trim().toLowerCase();
-      const filtered = st.games.filter((g) => {
-        if (activeFilter === "dmm" && g.platform !== "dmm") return false;
-        if (activeFilter === "fanza" && g.platform !== "fanza") return false;
-        if (activeFilter === "running" && !g.running) return false;
-        if (q && !g.title.toLowerCase().includes(q) && !g.playUrl.toLowerCase().includes(q)) {
-          return false;
-        }
-        return true;
+    document.getElementById("btn-add-game").addEventListener("click", () => openGameModal(null));
+    document.getElementById("btn-cancel-game").addEventListener("click", () => gameModal.classList.remove("open"));
+    gameModal.addEventListener("click", (e) => { if (e.target === gameModal) gameModal.classList.remove("open"); });
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const [w, h] = btn.dataset.preset.split("x");
+        document.getElementById("g-width").value = w;
+        document.getElementById("g-height").value = h;
       });
-
-      document.getElementById("grid-caption").textContent = `共 ${filtered.length} 款项目`;
-
-      const grid = document.getElementById("game-grid");
-      grid.innerHTML = "";
-
-      if (filtered.length === 0) {
-        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">没有匹配的游戏条目，点击右上角「添加游戏」收藏新的 DMM / FANZA 游戏。</div>`;
-        return;
-      }
-
-      for (const g of filtered) {
-        const runInfo = runningMap.get(g.id);
-        const memLabel = runInfo?.memory
-          ? `${(runInfo.memory.totalFootprintMb ?? runInfo.memory.totalRssMb).toFixed(1)} MB`
-          : "启动中";
-
-        const card = document.createElement("article");
-        card.className = "game-card" + (g.running ? " running" : "");
-
-        const coverClass = g.coverUrl
-          ? "game-cover"
-          : `game-cover ${g.platform === "fanza" ? "fanza-art" : "dmm-art"}`;
-        const coverStyle = g.coverUrl ? `style="background-image:url('${encodeURI(g.coverUrl)}')"` : "";
-        const monogram = (g.title || "DG").slice(0, 2).toUpperCase();
-
-        card.innerHTML = `
-          <div class="${coverClass}" ${coverStyle}>
-            ${g.coverUrl ? "" : `<div class="cover-monogram"></div>`}
-            <span class="tag-chip">${g.platform.toUpperCase()}</span>
-            ${g.running ? `<span class="tag-chip live">● ${memLabel}</span>` : ""}
-          </div>
-          <div class="game-body">
-            <h3 class="game-title"></h3>
-            <div class="game-url"></div>
-            <div class="game-meta">
-              <span>${g.viewport?.width ?? 1280}×${g.viewport?.height ?? 760}</span>
-              <span>${formatBytes(g.profileSizeBytes)}</span>
-              <span>Profile: ${g.profileId}</span>
-            </div>
-            <div class="game-footer">
-              ${
-                g.running
-                  ? `<button class="win-btn danger-soft primary-slot" data-act="stop">关闭并释放内存</button>`
-                  : `<button class="win-btn accent primary-slot" data-act="launch">启动游戏</button>`
-              }
-              <button class="win-btn subtle icon-only" data-act="clear" title="清理 HTTP/GPU 临时缓存（保留 IndexedDB 游戏资源）">
-                <svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.2 4.5V3.3a.8.8 0 0 1 .8-.8h2a.8.8 0 0 1 .8.8v1.2M4.5 4.5l.7 8.2a1 1 0 0 0 1 .9h3.6a1 1 0 0 0 1-.9l.7-8.2"/></svg>
-              </button>
-              <button class="win-btn subtle icon-only" data-act="edit" title="编辑游戏">
-                <svg viewBox="0 0 16 16"><path d="M11.2 2.8a1.5 1.5 0 0 1 2.1 2.1L5.8 12.4 2.5 13.5l1.1-3.3 7.6-7.4z"/></svg>
-              </button>
-              <button class="win-btn subtle icon-only" data-act="delete" title="移除游戏">
-                <svg viewBox="0 0 16 16"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>
-              </button>
-            </div>
-          </div>
-        `;
-
-        const monoEl = card.querySelector(".cover-monogram");
-        if (monoEl) monoEl.textContent = monogram;
-        card.querySelector(".game-title").textContent = g.title;
-        card.querySelector(".game-url").textContent = g.playUrl;
-        card.querySelector(".game-url").title = g.playUrl;
-
-        card.querySelector('[data-act="launch"]')?.addEventListener("click", () => launchGame(g));
-        card.querySelector('[data-act="stop"]')?.addEventListener("click", () => stopGame(g));
-        card.querySelector('[data-act="clear"]')?.addEventListener("click", () => clearCache(g));
-        card.querySelector('[data-act="edit"]')?.addEventListener("click", () => openGameModal(g));
-        card.querySelector('[data-act="delete"]')?.addEventListener("click", () => deleteGame(g));
-
-        grid.appendChild(card);
-      }
-    }
-
-    async function refreshState(sampleMemory = true) {
-      try {
-        currentState = await api(`/api/state?sampleMemory=${sampleMemory ? "1" : "0"}`);
-        render();
-        if (activeView === "settings" && !document.activeElement?.closest("#settings-form")) {
-          populateSettingsForm();
-        }
-      } catch (err) {
-        showToast("刷新失败：" + err.message);
-      }
-    }
-
-    async function launchGame(game) {
-      try {
-        await api(`/api/games/${encodeURIComponent(game.id)}/launch`, { method: "POST" });
-        showToast(`已启动「${game.title}」(CEF Alloy)`);
-        await refreshState(false);
-        setTimeout(() => refreshState(true), 2500);
-      } catch (err) {
-        showToast("启动失败：" + err.message);
-      }
-    }
-
-    async function stopGame(game) {
-      try {
-        await api(`/api/games/${encodeURIComponent(game.id)}/stop`, { method: "POST" });
-        showToast(`已关闭「${game.title}」，内存已归零释放`);
-        await refreshState(false);
-      } catch (err) {
-        showToast("关闭失败：" + err.message);
-      }
-    }
-
-    async function clearCache(game) {
-      try {
-        const res = await api(`/api/games/${encodeURIComponent(game.id)}/clear-cache`, { method: "POST" });
-        showToast(`已清理临时缓存 ${formatBytes(res.reclaimedBytes)}（IndexedDB 游戏资源已保留）`);
-        await refreshState(false);
-      } catch (err) {
-        showToast(err.message);
-      }
-    }
-
-    async function deleteGame(game) {
-      if (!confirm(`确定从游戏库移除「${game.title}」吗？（不会删除本地资源文件）`)) return;
-      try {
-        await api(`/api/games/${encodeURIComponent(game.id)}`, { method: "DELETE" });
-        showToast(`已移除「${game.title}」`);
-        await refreshState(false);
-      } catch (err) {
-        showToast("删除失败：" + err.message);
-      }
-    }
-
-    // ContentDialog: Add / Edit Game
-    function openGameModal(game = null) {
-      document.getElementById("game-modal-title").textContent = game ? "编辑游戏" : "添加游戏";
-      document.getElementById("g-id").value = game?.id ?? "";
-      document.getElementById("g-title").value = game?.title ?? "";
-      document.getElementById("g-url").value = game?.playUrl ?? "";
-      document.getElementById("g-platform").value = game?.platform ?? "dmm";
-      document.getElementById("g-profile").value = game?.profileId ?? "";
-      document.getElementById("g-cover").value = game?.coverUrl ?? "";
-      document.getElementById("g-width").value = game?.viewport?.width ?? 1280;
-      document.getElementById("g-height").value = game?.viewport?.height ?? 760;
-      document.getElementById("g-muted").checked = Boolean(game?.mutedByDefault);
-      document.getElementById("game-modal").classList.add("open");
-    }
-
-    function closeGameModal() {
-      document.getElementById("game-modal").classList.remove("open");
-    }
-
+    });
     document.getElementById("game-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const id = document.getElementById("g-id").value.trim();
-      const body = {
+      const payload = {
         title: document.getElementById("g-title").value.trim(),
         playUrl: document.getElementById("g-url").value.trim(),
         platform: document.getElementById("g-platform").value,
         profileId: document.getElementById("g-profile").value.trim() || undefined,
         coverUrl: document.getElementById("g-cover").value.trim() || undefined,
         viewport: {
-          width: Number(document.getElementById("g-width").value) || 1280,
-          height: Number(document.getElementById("g-height").value) || 760,
+          width: Number(document.getElementById("g-width").value) || 1200,
+          height: Number(document.getElementById("g-height").value) || 720,
         },
         mutedByDefault: document.getElementById("g-muted").checked,
       };
       try {
-        if (id) {
-          await api(`/api/games/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(body) });
-          showToast("已更新游戏配置");
-        } else {
-          await api("/api/games", { method: "POST", body: JSON.stringify(body) });
-          showToast("已添加到游戏库");
-        }
-        closeGameModal();
-        await refreshState(false);
-      } catch (err) {
-        showToast("保存失败：" + err.message);
-      }
+        if (id) await api(`/api/games/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(payload) });
+        else await api("/api/games", { method: "POST", body: JSON.stringify(payload) });
+        gameModal.classList.remove("open");
+        showToast("已保存");
+        await refreshState();
+      } catch (err) { showToast(err.message); }
     });
 
-    // Settings Form Save
+    // Presets Modal
+    const presetsModal = document.getElementById("presets-modal");
+    function renderPresets() {
+      const q = presetsQuery.toLowerCase();
+      const list = cachedPresets.filter((p) => {
+        if (presetsFilter !== "all" && p.platform !== presetsFilter) return false;
+        if (q && !p.title.toLowerCase().includes(q) && !(p.category || "").toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const el = document.getElementById("presets-list");
+      el.innerHTML = "";
+      for (const p of list) {
+        const st = getIconStyle(p);
+        const item = document.createElement("div");
+        item.className = "preset-item";
+        item.innerHTML = `
+          <div class="game-icon" style="width:36px;height:36px;border-radius:8px;font-size:11px;background:${st.bg}">${escapeHtml(st.abbr)}</div>
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(p.title)}</div>
+            <div style="font-size:11.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.platform.toUpperCase()} · ${escapeHtml(p.category || st.cat)}</div>
+          </div>
+          <button type="button" class="btn btn-sm ${p.installed ? "" : "btn-primary"}" ${p.installed ? "disabled" : ""} data-add-p="${escapeHtml(p.id)}">
+            ${p.installed ? "已添加" : "添加"}
+          </button>
+        `;
+        el.appendChild(item);
+      }
+      el.querySelectorAll("[data-add-p]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          await api("/api/presets/import", { method: "POST", body: JSON.stringify({ ids: [btn.dataset.addP] }) });
+          showToast("已添加到游戏库");
+          await Promise.all([refreshState(), loadPresets()]);
+        });
+      });
+    }
+    async function loadPresets() {
+      cachedPresets = (await api("/api/presets")).presets || [];
+      renderPresets();
+    }
+    document.getElementById("btn-open-presets").addEventListener("click", async () => {
+      presetsModal.classList.add("open");
+      await loadPresets().catch((e) => showToast(e.message));
+    });
+    document.getElementById("btn-close-presets").addEventListener("click", () => presetsModal.classList.remove("open"));
+    presetsModal.addEventListener("click", (e) => { if (e.target === presetsModal) presetsModal.classList.remove("open"); });
+    document.querySelectorAll("#presets-filter .seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        presetsFilter = btn.dataset.pfilter;
+        document.querySelectorAll("#presets-filter .seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        renderPresets();
+      });
+    });
+    document.getElementById("presets-search").addEventListener("input", (e) => {
+      presetsQuery = e.target.value.trim();
+      renderPresets();
+    });
+    document.getElementById("btn-import-all-presets").addEventListener("click", async () => {
+      const res = await api("/api/presets/import", { method: "POST", body: JSON.stringify({}) });
+      showToast(res.addedCount > 0 ? `已导入 ${res.addedCount} 款游戏` : "已全部在库中");
+      await Promise.all([refreshState(), loadPresets()]);
+    });
+
+    // Settings & Storage Migration
     document.getElementById("settings-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const extraDomains = document
-        .getElementById("s-proxy-domains")
-        .value.split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-
-      const patch = {
-        profilesRootDir: document.getElementById("s-profiles-root").value.trim(),
-        screenshotsDir: document.getElementById("s-screenshots-dir").value.trim(),
-        lowMemoryByDefault: document.getElementById("s-low-mem").checked,
-        stripShellByDefault: document.getElementById("s-strip-shell").checked,
-        proxy: {
-          enabled: document.getElementById("s-proxy-enabled").checked,
-          upstreamUrl: document.getElementById("s-proxy-upstream").value.trim(),
-          listenPort: Number(document.getElementById("s-proxy-port").value) || 0,
-          dmmOnly: document.getElementById("s-proxy-dmmonly").checked,
-          blockAdsInProxy: document.getElementById("s-proxy-adblock").checked,
-          extraProxyDomains: extraDomains,
-        },
-        memoryProfile: {
-          ...currentState.settings.memoryProfile,
-          maxHttpCacheMb: Number(document.getElementById("s-cache-mb").value) || 128,
-          v8MaxHeapMb: Number(document.getElementById("s-v8-mb").value) || 1024,
-          userAgent: document.getElementById("s-ua").value.trim(),
-        },
-      };
-
-      try {
-        await api("/api/settings", { method: "PUT", body: JSON.stringify(patch) });
-        showToast("设置已保存并立即生效");
-        await refreshState(false);
-      } catch (err) {
-        showToast("保存失败：" + err.message);
-      }
-    });
-
-    // UI Interactions
-    document.getElementById("btn-toggle-nav").addEventListener("click", () => {
-      document.getElementById("nav-pane").classList.toggle("collapsed");
-    });
-
-    document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        switchView(btn.dataset.view, btn.dataset.filter);
-      });
-    });
-
-    document.getElementById("btn-theme-toggle").addEventListener("click", () => {
-      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-      applyTheme(next);
-    });
-
-    document.getElementById("search-input").addEventListener("input", (e) => {
-      searchQuery = e.target.value;
-      if (activeView !== "library") switchView("library", "all");
-      else render();
-    });
-
-    document.querySelectorAll("#settings-form input[type='checkbox'], #sync-form input[type='checkbox']").forEach((cb) => {
-      cb.addEventListener("change", syncToggleLabels);
-    });
-
-    document.getElementById("btn-reset-settings-form").addEventListener("click", () => {
-      populateSettingsForm();
-      showToast("已还原为当前保存的设置");
-    });
-
-    document.getElementById("btn-migrate-profiles").addEventListener("click", async () => {
-      const target = document.getElementById("s-profiles-root").value.trim();
-      if (!target) {
-        showToast("请先输入目标目录路径");
-        return;
-      }
-      const removeOld = confirm(
-        `将把现有全部游戏缓存和登录态复制到：\n${target}\n\n复制完成后是否删除旧目录？（点“确定”删除旧目录，点“取消”仅复制并保留旧目录备份）`
-      );
-      try {
-        showToast("正在迁移游戏资源目录，请稍候...");
-        const res = await api("/api/storage/migrate", {
-          method: "POST",
-          body: JSON.stringify({ targetProfilesDir: target, removeSource: removeOld }),
-        });
-        if (res.unchanged) {
-          showToast("目标路径与当前路径相同，无需迁移");
-        } else {
-          showToast(`迁移完成（${formatBytes(res.migratedBytes)}）→ ${res.toDir}`);
-        }
-        await refreshState(false);
-        populateSettingsForm();
-      } catch (err) {
-        showToast("迁移失败：" + err.message);
-      }
-    });
-
-    document.getElementById("btn-add-game").addEventListener("click", () => openGameModal());
-    document.getElementById("btn-cancel-game").addEventListener("click", closeGameModal);
-    document.querySelectorAll("[data-preset]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const [w, h] = btn.getAttribute("data-preset").split("x");
-        document.getElementById("g-width").value = w;
-        document.getElementById("g-height").value = h;
-      });
-    });
-    document.getElementById("game-modal").addEventListener("click", (e) => {
-      if (e.target.id === "game-modal") closeGameModal();
-    });
-    document.getElementById("btn-refresh").addEventListener("click", () => refreshState(true));
-
-    // Sync & Cookie Handlers
-    document.getElementById("sync-mode").addEventListener("change", toggleSyncModeBoxes);
-
-    document.getElementById("sync-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
+      const extraDomains = document.getElementById("s-proxy-domains").value.split(",").map((s) => s.trim()).filter(Boolean);
       try {
         await api("/api/settings", {
           method: "PUT",
-          body: JSON.stringify({ sync: collectSyncForm() }),
+          body: JSON.stringify({
+            profilesRootDir: document.getElementById("s-profiles-dir").value.trim(),
+            screenshotsDir: document.getElementById("s-screenshots-dir").value.trim(),
+            lowMemoryByDefault: document.getElementById("s-low-mem").checked,
+            stripShellByDefault: document.getElementById("s-strip-shell").checked,
+            proxy: {
+              enabled: document.getElementById("s-proxy-enabled").checked,
+              upstreamUrl: document.getElementById("s-proxy-upstream").value.trim(),
+              listenPort: Number(document.getElementById("s-proxy-port").value) || 17890,
+              dmmOnly: document.getElementById("s-proxy-dmmonly").checked,
+              extraProxyDomains: extraDomains,
+              blockAdsInProxy: document.getElementById("s-proxy-adblock").checked,
+            },
+            memoryProfile: {
+              ...currentState.settings.memoryProfile,
+              maxHttpCacheMb: Number(document.getElementById("s-cache-mb").value) || 128,
+              v8MaxHeapMb: Number(document.getElementById("s-v8-mb").value) || 1024,
+            },
+          }),
         });
-        showToast("同步配置已保存");
-        await refreshState(false);
-        populateSyncForm();
-      } catch (err) {
-        showToast("保存失败：" + err.message);
-      }
+        await refreshState();
+        showToast("设置已保存");
+      } catch (err) { showToast(err.message); }
     });
 
+    document.getElementById("btn-detect-proxy").addEventListener("click", async () => {
+      try {
+        const res = await api("/api/proxy/detect");
+        const list = res.detected || [];
+        if (list.length === 0) {
+          showToast("未探测到运行中的本地代理端口");
+          return;
+        }
+        const best = list[0];
+        document.getElementById("s-proxy-upstream").value = best.url;
+        showToast(`已填入 ${best.label} (${best.url})`);
+      } catch (err) { showToast(err.message); }
+    });
+
+    document.getElementById("btn-open-screenshots").addEventListener("click", async () => {
+      try {
+        await api("/api/screenshots/open", { method: "POST" });
+      } catch (err) { showToast(err.message); }
+    });
+
+    document.getElementById("btn-migrate-storage").addEventListener("click", async () => {
+      const target = document.getElementById("s-profiles-dir").value.trim();
+      if (!target) return;
+      try {
+        const res = await api("/api/storage/migrate", {
+          method: "POST",
+          body: JSON.stringify({ targetProfilesDir: target, removeSource: false }),
+        });
+        showToast(res.unchanged ? "目录未变更" : `已迁移 ${formatBytes(res.migratedBytes)}`);
+        await refreshState();
+      } catch (err) { showToast(err.message); }
+    });
+
+    // Sync & Cookie
+    document.getElementById("sync-mode").addEventListener("change", toggleSyncBoxes);
+    document.getElementById("sync-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await api("/api/settings", { method: "PUT", body: JSON.stringify({ sync: collectSyncForm() }) });
+        await refreshState();
+        showToast("同步配置已保存");
+      } catch (err) { showToast(err.message); }
+    });
     document.getElementById("btn-sync-push").addEventListener("click", async () => {
       try {
-        showToast("正在通过 CEF 读取 Cookie 并端到端加密推送...");
-        const res = await api("/api/sync/push", {
-          method: "POST",
-          body: JSON.stringify(collectSyncForm()),
-        });
-        showToast(`推送成功：${res.gamesCount} 款游戏 + ${res.cookiesCount} 条白名单 Cookie`);
-        await refreshState(false);
-        populateSyncForm();
-      } catch (err) {
-        showToast("推送失败：" + err.message);
-      }
+        showToast("正在加密推送...");
+        const res = await api("/api/sync/push", { method: "POST", body: JSON.stringify(collectSyncForm()) });
+        showToast(`推送成功 (${res.cookiesCount} Cookie)`);
+        await refreshState();
+      } catch (err) { showToast(err.message); }
     });
-
     document.getElementById("btn-sync-pull").addEventListener("click", async () => {
       try {
-        showToast("正在解密拉取并向 CEF 注入登录态 Cookie...");
-        const res = await api("/api/sync/pull", {
-          method: "POST",
-          body: JSON.stringify(collectSyncForm()),
-        });
-        showToast(
-          `同步完成（来自 ${res.fromDevice}）：合并 ${res.gamesMerged} 款游戏，注入 ${res.cookiesImported} 条 Cookie`
-        );
-        await refreshState(false);
-        populateSyncForm();
-      } catch (err) {
-        showToast("拉取失败：" + err.message);
-      }
+        showToast("正在拉取并注入...");
+        const res = await api("/api/sync/pull", { method: "POST", body: JSON.stringify(collectSyncForm()) });
+        showToast(`已注入 ${res.cookiesImported} 条 Cookie`);
+        await refreshState();
+      } catch (err) { showToast(err.message); }
     });
 
-    function renderCookieTable(preview) {
+    function renderCookies(preview) {
       const tbody = document.getElementById("cookie-tbody");
-      tbody.innerHTML = "";
-      if (!preview || preview.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="4" style="color:var(--text-tertiary);text-align:center;padding:24px">该 Profile 中暂无 DMM / FANZA 白名单 Cookie</td></tr>`;
+      if (!preview?.length) {
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text-muted)">暂无白名单 Cookie</td></tr>`;
         return;
       }
-      for (const c of preview) {
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
-          <td style="font-weight:600"></td>
-          <td style="color:var(--text-secondary)"></td>
-          <td>
-            ${c.httpOnly ? '<span class="cookie-flag accent">HttpOnly</span>' : ""}
-            ${c.secure ? '<span class="cookie-flag">Secure</span>' : ""}
-            <span class="cookie-flag">SameSite=${c.sameSite}</span>
-          </td>
-          <td style="font-family:ui-monospace,monospace;color:var(--text-secondary)"></td>
-        `;
-        tr.children[0].textContent = c.name;
-        tr.children[1].textContent = c.domain + c.path;
-        tr.children[3].textContent = c.valuePreview;
-        tbody.appendChild(tr);
-      }
+      tbody.innerHTML = preview.map((c) => `
+        <tr>
+          <td class="mono" style="color:var(--text);font-weight:600">${escapeHtml(c.name)}</td>
+          <td class="mono">${escapeHtml(c.domain)}</td>
+          <td>${c.httpOnly ? "HttpOnly" : "JS"}</td>
+          <td class="mono">${escapeHtml(c.valuePreview)}</td>
+        </tr>
+      `).join("");
     }
-
     document.getElementById("btn-cookie-scan").addEventListener("click", async () => {
       const profileId = document.getElementById("cookie-inspect-profile").value;
       try {
-        showToast(`正在扫描 Profile「${profileId}」的 Cookie...`);
-        const res = await api("/api/cookies/export", {
-          method: "POST",
-          body: JSON.stringify({ profileId, includeValues: false }),
-        });
-        renderCookieTable(res.preview);
-        showToast(`扫描完成：共发现 ${res.count} 条 DMM / FANZA 白名单 Cookie`);
-      } catch (err) {
-        showToast("扫描失败：" + err.message);
-      }
+        const res = await api("/api/cookies/export", { method: "POST", body: JSON.stringify({ profileId, includeValues: false }) });
+        renderCookies(res.preview);
+        showToast(`扫描到 ${res.count} 条 Cookie`);
+      } catch (err) { showToast(err.message); }
     });
-
     document.getElementById("btn-cookie-download").addEventListener("click", async () => {
       const profileId = document.getElementById("cookie-inspect-profile").value;
       try {
-        const res = await api("/api/cookies/export", {
-          method: "POST",
-          body: JSON.stringify({ profileId, includeValues: true }),
-        });
-        renderCookieTable(res.preview);
-        const blob = new Blob([JSON.stringify(res.cookies || [], null, 2)], {
-          type: "application/json",
-        });
+        const res = await api("/api/cookies/export", { method: "POST", body: JSON.stringify({ profileId, includeValues: true }) });
+        renderCookies(res.preview);
+        const blob = new Blob([JSON.stringify(res.cookies || [], null, 2)], { type: "application/json" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
         a.download = `dgb-cookies-${profileId}.json`;
         a.click();
         URL.revokeObjectURL(a.href);
-        showToast(`已导出 ${res.count} 条 Cookie JSON`);
-      } catch (err) {
-        showToast("导出失败：" + err.message);
-      }
+        showToast(`已导出 ${res.count} 条 Cookie`);
+      } catch (err) { showToast(err.message); }
     });
-
-    const presetsModal = document.getElementById("presets-modal");
-    const presetsListEl = document.getElementById("presets-list");
-
-    async function loadAndRenderPresets() {
-      const data = await api("/api/presets");
-      presetsListEl.innerHTML = "";
-      for (const p of data.presets || []) {
-        const card = document.createElement("div");
-        card.style.cssText =
-          "display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:6px;background:var(--card-bg);border:1px solid var(--card-border);";
-        card.innerHTML = `
-          <div style="min-width:0;flex:1">
-            <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(p.title)}</div>
-            <div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px">
-              <span class="tag ${p.platform}" style="font-size:10px;padding:1px 6px;margin-right:4px">${p.platform.toUpperCase()}</span>
-              ${escapeHtml(p.category)} · ${p.viewport?.width || 1280}×${p.viewport?.height || 720}
-            </div>
-          </div>
-          <button type="button" class="win-btn ${p.installed ? "" : "accent"}" style="height:28px;font-size:12px;padding:0 10px" ${p.installed ? "disabled" : ""} data-add-preset="${escapeHtml(p.id)}">
-            ${p.installed ? "已添加" : "+ 添加"}
-          </button>
-        `;
-        presetsListEl.appendChild(card);
-      }
-      presetsListEl.querySelectorAll("[data-add-preset]").forEach((btn) => {
-        btn.addEventListener("click", async () => {
-          const id = btn.dataset.addPreset;
-          try {
-            const res = await api("/api/presets/import", {
-              method: "POST",
-              body: JSON.stringify({ ids: [id] }),
-            });
-            showToast(res.addedCount > 0 ? "已添加到游戏库" : "游戏已在库中");
-            await Promise.all([refreshState(false), loadAndRenderPresets()]);
-          } catch (err) {
-            showToast("添加失败：" + err.message);
-          }
-        });
-      });
-    }
-
-    document.getElementById("btn-open-presets").addEventListener("click", async () => {
-      presetsModal.classList.add("open");
-      try {
-        await loadAndRenderPresets();
-      } catch (err) {
-        showToast("加载内置游戏库失败：" + err.message);
-      }
-    });
-    document.getElementById("btn-close-presets").addEventListener("click", () => {
-      presetsModal.classList.remove("open");
-    });
-    presetsModal.addEventListener("click", (e) => {
-      if (e.target.id === "presets-modal") presetsModal.classList.remove("open");
-    });
-    document.getElementById("btn-import-all-presets").addEventListener("click", async () => {
-      try {
-        const res = await api("/api/presets/import", {
-          method: "POST",
-          body: JSON.stringify({}),
-        });
-        showToast(res.addedCount > 0 ? `成功导入 ${res.addedCount} 款热门游戏` : "所有内置游戏已在库中");
-        await Promise.all([refreshState(false), loadAndRenderPresets()]);
-      } catch (err) {
-        showToast("导入失败：" + err.message);
-      }
-    });
-
-    const cookieModal = document.getElementById("cookie-import-modal");
+    const ciModal = document.getElementById("cookie-import-modal");
     document.getElementById("btn-cookie-import-open").addEventListener("click", () => {
       document.getElementById("ci-json").value = "";
-      cookieModal.classList.add("open");
+      ciModal.classList.add("open");
     });
-    document.getElementById("btn-cancel-cookie-import").addEventListener("click", () => {
-      cookieModal.classList.remove("open");
-    });
-    cookieModal.addEventListener("click", (e) => {
-      if (e.target.id === "cookie-import-modal") cookieModal.classList.remove("open");
-    });
-
+    document.getElementById("btn-cancel-cookie-import").addEventListener("click", () => ciModal.classList.remove("open"));
+    ciModal.addEventListener("click", (e) => { if (e.target === ciModal) ciModal.classList.remove("open"); });
     document.getElementById("cookie-import-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const profileId = document.getElementById("cookie-inspect-profile").value;
       let parsed;
+      try { parsed = JSON.parse(document.getElementById("ci-json").value); }
+      catch { showToast("JSON 格式错误"); return; }
       try {
-        parsed = JSON.parse(document.getElementById("ci-json").value);
-      } catch {
-        showToast("JSON 格式不正确，请检查粘贴内容");
-        return;
-      }
-      try {
-        showToast(`正在向 Profile「${profileId}」注入 Cookie...`);
-        const res = await api("/api/cookies/import", {
-          method: "POST",
-          body: JSON.stringify({ profileId, cookies: parsed }),
-        });
-        cookieModal.classList.remove("open");
-        showToast(`成功写入并落盘 ${res.importedCount} 条白名单 Cookie`);
+        const res = await api("/api/cookies/import", { method: "POST", body: JSON.stringify({ profileId, cookies: parsed }) });
+        ciModal.classList.remove("open");
+        showToast(`已注入 ${res.importedCount} 条 Cookie`);
         document.getElementById("btn-cookie-scan").click();
-      } catch (err) {
-        showToast("注入失败：" + err.message);
-      }
+      } catch (err) { showToast(err.message); }
     });
 
-    setInterval(() => {
-      if (currentState?.runningGames?.length > 0) {
-        refreshState(true);
-      }
-    }, 5000);
+    // SSE Sync with Left Sidebar
+    function connectSse() {
+      const es = new EventSource("/api/shell/events");
+      es.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === "shell_state" && msg.state) {
+            if (msg.state.theme) {
+              document.documentElement.setAttribute("data-theme", msg.state.theme);
+            }
+            if (activeView === "library") refreshState();
+          } else if (msg.type === "jump_view" && msg.view) {
+            switchView(msg.view);
+          } else if (msg.type === "games_changed") {
+            refreshState();
+          }
+        } catch {}
+      };
+      es.onerror = () => {
+        es.close();
+        setTimeout(connectSse, 1500);
+      };
+    }
 
-    refreshState(true);
+    connectSse();
+    refreshState();
   </script>
 </body>
 </html>

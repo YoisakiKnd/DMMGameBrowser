@@ -76,6 +76,22 @@ AdBlocker::AdBlocker() {
       "navismithapis.dmm.com",
       "log.dmm.com",
       "log.dmm.co.jp",
+      // Extra Japanese / web marketing & telemetry bloat that slows DMM game boot
+      "karte.io",
+      "userheat.com",
+      "clarity.ms",
+      "hotjar.com",
+      "bat.bing.com",
+      "tr.line.me",
+      "b97.yahoo.co.jp",
+      "s.yimg.jp",
+      "amplitude.com",
+      "sentry.io",
+      "datadoghq.com",
+      "appsflyer.com",
+      "adjust.com",
+      "branch.io",
+      "doubleverify.com",
   };
   for (const char* d : kDefaultBlocked) {
     add_blocked_domain(d);

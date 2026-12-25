@@ -66,8 +66,10 @@ int APIENTRY wWinMain(HINSTANCE hInstance,
   CefSettings settings;
   settings.no_sandbox = true;
   settings.log_severity = LOGSEVERITY_ERROR;
-  if (!opts.profile_dir.empty()) {
-    CefString(&settings.root_cache_path).FromString(opts.profile_dir);
+  const std::string root_cache =
+      !opts.root_cache_dir.empty() ? opts.root_cache_dir : opts.profile_dir;
+  if (!root_cache.empty()) {
+    CefString(&settings.root_cache_path).FromString(root_cache);
   }
 
   if (!CefInitialize(main_args, settings, app.get(), nullptr)) {

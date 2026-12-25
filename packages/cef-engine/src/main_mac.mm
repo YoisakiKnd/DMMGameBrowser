@@ -3,6 +3,7 @@
 #include <cstdio>
 
 #include "dgb_app.hpp"
+#include "shell_window.hpp"
 #include "include/cef_app.h"
 #include "include/cef_application_mac.h"
 #include "include/wrapper/cef_library_loader.h"
@@ -29,7 +30,9 @@
 }
 
 - (void)terminate:(id)sender {
-  CefQuitMessageLoop();
+  // Close active CEF shell window cleanly so all browsers tear down before CefShutdown(),
+  // avoiding Chromium SIGTRAP crash reports on Cmd+Q!
+  dgb::cef::DgbShellWindow::RequestCloseActive();
 }
 
 @end
@@ -61,13 +64,13 @@
   [editMenu addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
   [editMenuItem setSubmenu:editMenu];
 
-  // Window menu (Cmd+W)
+  // Window menu (Cmd+W is handled by DgbClient to close the active game tab, not the whole app)
   NSMenuItem* winMenuItem = [[NSMenuItem alloc] init];
   [mainMenu addItem:winMenuItem];
   NSMenu* winMenu = [[NSMenu alloc] initWithTitle:@"Window"];
-  [winMenu addItemWithTitle:@"Close"
-                     action:@selector(performClose:)
-              keyEquivalent:@"w"];
+  [winMenu addItemWithTitle:@"Minimize"
+                     action:@selector(performMiniaturize:)
+              keyEquivalent:@""];
   [winMenuItem setSubmenu:winMenu];
 
   [NSApp setMainMenu:mainMenu];
@@ -106,8 +109,19 @@ int main(int argc, char* argv[]) {
     CefSettings settings;
     settings.no_sandbox = true;
     settings.log_severity = LOGSEVERITY_ERROR;
-    if (!opts.profile_dir.empty()) {
-      CefString(&settings.root_cache_path).FromString(opts.profile_dir);
+    NSString* bundle_path = [[NSBundle mainBundle] bundlePath];
+    if (bundle_path.length > 0) {
+      NSString* helper_path = [bundle_path
+          stringByAppendingPathComponent:
+              @"Contents/Frameworks/DMMGameBrowser Helper.app/Contents/MacOS/DMMGameBrowser Helper"];
+      if ([[NSFileManager defaultManager] fileExistsAtPath:helper_path]) {
+        CefString(&settings.browser_subprocess_path).FromString(helper_path.UTF8String);
+      }
+    }
+    const std::string root_cache =
+        !opts.root_cache_dir.empty() ? opts.root_cache_dir : opts.profile_dir;
+    if (!root_cache.empty()) {
+      CefString(&settings.root_cache_path).FromString(root_cache);
     }
 
     if (!CefInitialize(main_args, settings, app.get(), nullptr)) {

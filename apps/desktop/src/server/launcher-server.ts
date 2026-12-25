@@ -1,6 +1,9 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { spawn, type ChildProcess } from "node:child_process";
+import net from "node:net";
 import { resolve } from "node:path";
 import embeddedUiHtml from "../ui/index.html" with { type: "text" };
+import embeddedChromeHtml from "../ui/chrome.html" with { type: "text" };
 import { NativeCore } from "../ffi/core";
 import { DmmSplitProxy, type SplitProxyStats } from "../proxy/split-proxy";
 import {
@@ -16,6 +19,7 @@ import {
 } from "../sync/cookie-bridge";
 import { DesktopSyncService } from "../sync/sync-service";
 import { CefProcessManager, type RunningGameInfo } from "./cef-manager";
+import { CefShellBridge, type ShellState } from "./shell-bridge";
 
 export interface EnrichedGame extends StoredGame {
   profileDir: string;
@@ -55,9 +59,12 @@ export class DesktopLauncherServer {
   public readonly proxy: DmmSplitProxy;
   public readonly cef: CefProcessManager;
   public readonly sync: DesktopSyncService;
+  public readonly shell: CefShellBridge;
 
   private server: ReturnType<typeof Bun.serve> | null = null;
   private readonly uiHtmlPath: string;
+  private readonly chromeHtmlPath: string;
+  private readonly sseControllers = new Set<ReadableStreamDefaultController<Uint8Array>>();
 
   constructor(private readonly opts: LauncherServerOptions) {
     this.core = new NativeCore();
@@ -67,7 +74,52 @@ export class DesktopLauncherServer {
     this.proxy = new DmmSplitProxy(this.store.getSettings().proxy, this.core);
     this.cef = new CefProcessManager(opts.repoRoot);
     this.sync = new DesktopSyncService(this.store, this.cef);
+    this.shell = new CefShellBridge();
     this.uiHtmlPath = resolve(import.meta.dir, "../ui/index.html");
+    this.chromeHtmlPath = resolve(import.meta.dir, "../ui/chrome.html");
+
+    this.shell.subscribe((state) => {
+      this.broadcastSse({ type: "shell_state", state });
+    });
+    this.shell.onViewJump((view) => {
+      this.broadcastSse({ type: "jump_view", view });
+    });
+    this.shell.onTabClosed((tabId) => {
+      const game = this.store.getGame(tabId);
+      if (!game) return;
+      const latest = this.store.getSettings();
+      if (!latest.sync.autoSyncOnExit || !latest.sync.passphrase.trim()) return;
+      setTimeout(() => {
+        void this.sync
+          .pushSync({ defaultProfileId: game.profileId })
+          .then((res) => {
+            console.log(
+              `[DGB AutoSync] Pushed ${res.cookiesCount} cookies & ${res.gamesCount} games after closing tab "${game.title}"`
+            );
+          })
+          .catch((err) => {
+            console.error(
+              `[DGB AutoSync] Failed after closing tab "${game.title}":`,
+              err instanceof Error ? err.message : String(err)
+            );
+          });
+      }, 600);
+    });
+  }
+
+  attachShellProcess(child: ChildProcess, onExit?: () => void): void {
+    this.shell.attach(child, onExit);
+  }
+
+  private broadcastSse(payload: Record<string, unknown>): void {
+    const encoded = new TextEncoder().encode(`data: ${JSON.stringify(payload)}\n\n`);
+    for (const ctrl of this.sseControllers) {
+      try {
+        ctrl.enqueue(encoded);
+      } catch {
+        this.sseControllers.delete(ctrl);
+      }
+    }
   }
 
   async start(): Promise<{ uiUrl: string; port: number; proxyStats: SplitProxyStats }> {
@@ -125,12 +177,33 @@ export class DesktopLauncherServer {
     } else if (current.running) {
       await this.proxy.stop();
     }
+
+    // Hot-update unified CEF shell proxy across all open tabs with zero restart
+    if (this.shell.isAttached()) {
+      const nextUrl = this.proxy.getStats().listenUrl ?? "";
+      this.shell.setProxy(nextUrl);
+    }
+  }
+
+  private isGameRunningAnywhere(gameId: string): boolean {
+    if (this.cef.isRunning(gameId)) return true;
+    if (this.shell.isAttached()) {
+      return this.shell.getState(false).tabs.some((t) => !t.isLibrary && t.tabId === gameId);
+    }
+    return false;
   }
 
   private buildState(sampleMemory: boolean): LauncherStateResponse {
     const settings = this.store.getSettings();
     const games = this.store.listGames();
     const seenDirs = new Map<string, number>();
+
+    const shellState: ShellState | null = this.shell.isAttached()
+      ? this.shell.getState(sampleMemory)
+      : null;
+    const shellGameTabs = shellState
+      ? shellState.tabs.filter((t) => !t.isLibrary)
+      : [];
 
     const enriched: EnrichedGame[] = games.map((g) => {
       const profileDir = this.store.resolveProfilePath(g.profileId);
@@ -144,9 +217,28 @@ export class DesktopLauncherServer {
         ...g,
         profileDir,
         profileSizeBytes: sz,
-        running: this.cef.isRunning(g.id),
+        running:
+          this.cef.isRunning(g.id) ||
+          shellGameTabs.some((t) => t.tabId === g.id),
       };
     });
+
+    const runningGames: RunningGameInfo[] = this.cef.listRunning(sampleMemory);
+    if (shellState && shellGameTabs.length > 0 && shellState.pid) {
+      for (let i = 0; i < shellGameTabs.length; i++) {
+        const t = shellGameTabs[i]!;
+        const game = this.store.getGame(t.tabId);
+        runningGames.push({
+          gameId: t.tabId,
+          title: t.title,
+          pid: shellState.pid,
+          startedAt: Date.now(),
+          profileDir: game ? this.store.resolveProfilePath(game.profileId) : "",
+          // Report shared CEF shell memory once on the first game tab so totals aren't double-counted
+          memory: i === 0 ? shellState.memory : null,
+        });
+      }
+    }
 
     let totalStorageBytes = 0;
     for (const sz of seenDirs.values()) totalStorageBytes += sz;
@@ -173,7 +265,7 @@ export class DesktopLauncherServer {
       proxy: this.proxy.getStats(),
       games: enriched,
       profiles: [...profileIds].filter(Boolean),
-      runningGames: this.cef.listRunning(sampleMemory),
+      runningGames,
       totalStorageBytes,
     };
   }
@@ -202,6 +294,84 @@ export class DesktopLauncherServer {
         return new Response(html, {
           headers: { "Content-Type": "text/html; charset=utf-8" },
         });
+      }
+
+      if (method === "GET" && path === "/chrome") {
+        const html = existsSync(this.chromeHtmlPath)
+          ? readFileSync(this.chromeHtmlPath, "utf8")
+          : embeddedChromeHtml;
+        return new Response(html, {
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        });
+      }
+
+      if (method === "GET" && path === "/api/shell/state") {
+        const sampleMemory = url.searchParams.get("sampleMemory") !== "0";
+        return this.json(this.shell.getState(sampleMemory));
+      }
+
+      if (method === "GET" && path === "/api/shell/events") {
+        let ctrlRef: ReadableStreamDefaultController<Uint8Array> | null = null;
+        const stream = new ReadableStream<Uint8Array>({
+          start: (controller) => {
+            ctrlRef = controller;
+            this.sseControllers.add(controller);
+            const init = `data: ${JSON.stringify({ type: "shell_state", state: this.shell.getState(false) })}\n\n`;
+            controller.enqueue(new TextEncoder().encode(init));
+          },
+          cancel: () => {
+            if (ctrlRef) this.sseControllers.delete(ctrlRef);
+          },
+        });
+        return new Response(stream, {
+          headers: {
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache",
+            Connection: "keep-alive",
+          },
+        });
+      }
+
+      if (method === "POST" && path === "/api/shell/cmd") {
+        const body = (await req.json()) as {
+          cmd?: string;
+          tabId?: string;
+          action?: string;
+          view?: string;
+        };
+        if (body.cmd === "activate_tab" && body.tabId) {
+          this.shell.activateTab(body.tabId);
+        } else if (body.cmd === "close_tab" && body.tabId) {
+          this.shell.closeTab(body.tabId);
+        } else if (body.cmd === "tab_action" && body.action) {
+          this.shell.tabAction(body.tabId ?? "", body.action);
+        } else if (body.cmd === "toggle_sidebar") {
+          this.shell.toggleSidebar();
+        } else if (body.cmd === "jump_view" && body.view) {
+          this.shell.requestLibraryViewJump(body.view);
+        }
+        return this.json({ ok: true });
+      }
+
+      if (method === "POST" && path === "/api/shell/quick-proxy") {
+        const cur = this.store.getSettings();
+        if (!cur.proxy.enabled && !cur.proxy.upstreamUrl.trim()) {
+          this.shell.requestLibraryViewJump("settings");
+          return this.json({ enabled: false, needConfig: true });
+        }
+        const nextEnabled = !cur.proxy.enabled;
+        const updated = this.store.saveSettings({
+          proxy: { ...cur.proxy, enabled: nextEnabled },
+        });
+        await this.syncProxyLifecycle(updated);
+        return this.json({ enabled: nextEnabled, proxy: this.proxy.getStats() });
+      }
+
+      if (method === "POST" && path === "/api/shell/theme") {
+        const body = (await req.json()) as { theme?: string };
+        const theme = body.theme === "light" ? "light" : "dark";
+        this.shell.setTheme(theme);
+        return this.json({ theme });
       }
 
       if (method === "GET" && path === "/api/state") {
@@ -243,6 +413,9 @@ export class DesktopLauncherServer {
             })
           );
         }
+        if (added.length > 0) {
+          this.broadcastSse({ type: "games_changed" });
+        }
         return this.json({ addedCount: added.length, added });
       }
 
@@ -266,6 +439,7 @@ export class DesktopLauncherServer {
           title: body.title,
           playUrl: body.playUrl,
         });
+        this.broadcastSse({ type: "games_changed" });
         return this.json({ game: saved }, 201);
       }
 
@@ -298,8 +472,12 @@ export class DesktopLauncherServer {
         }
 
         if (!action && method === "DELETE") {
+          if (this.shell.isAttached()) {
+            this.shell.closeTab(gameId);
+          }
           await this.cef.stopGame(gameId);
           const deleted = this.store.deleteGame(gameId);
+          this.broadcastSse({ type: "games_changed" });
           return deleted
             ? this.json({ deleted: true })
             : this.json({ error: "Game not found" }, 404);
@@ -312,6 +490,34 @@ export class DesktopLauncherServer {
           await this.syncProxyLifecycle(settings);
           const profileDir = this.store.resolveProfilePath(game.profileId);
           const screenshotsDir = this.store.getResolvedScreenshotsDir();
+
+          // In unified multi-tab CEF shell mode, open/activate the game as a tab inside the single window!
+          if (this.shell.isAttached()) {
+            this.shell.openTab({
+              tabId: game.id,
+              title: game.title,
+              url: game.playUrl,
+              platform: game.platform,
+              profileDir,
+              width: game.viewport?.width ?? 1200,
+              height: game.viewport?.height ?? 720,
+              muted: Boolean(game.mutedByDefault),
+              stripShell: Boolean(settings.stripShellByDefault),
+            });
+            this.store.markGamePlayed(gameId);
+            return this.json({
+              running: {
+                gameId: game.id,
+                title: game.title,
+                pid: this.shell.getState(false).pid ?? 0,
+                startedAt: Date.now(),
+                profileDir,
+                memory: null,
+              },
+              shellTab: true,
+            });
+          }
+
           const running = this.cef.launchGame(
             game,
             profileDir,
@@ -345,6 +551,10 @@ export class DesktopLauncherServer {
         }
 
         if (action === "stop" && method === "POST") {
+          if (this.shell.isAttached()) {
+            this.shell.closeTab(gameId);
+            return this.json({ stopped: true });
+          }
           const stopped = await this.cef.stopGame(gameId);
           return this.json({ stopped });
         }
@@ -352,9 +562,9 @@ export class DesktopLauncherServer {
         if (action === "clear-cache" && method === "POST") {
           const game = this.store.getGame(gameId);
           if (!game) return this.json({ error: "Game not found" }, 404);
-          if (this.cef.isRunning(gameId)) {
+          if (this.isGameRunningAnywhere(gameId)) {
             return this.json(
-              { error: "Please close the running game window before clearing cache" },
+              { error: "Please close the running game tab/window before clearing cache" },
               409
             );
           }
@@ -367,6 +577,50 @@ export class DesktopLauncherServer {
             remainingBytes: remaining > 0 ? remaining : 0,
           });
         }
+      }
+
+      if (method === "GET" && path === "/api/proxy/detect") {
+        const candidates = [
+          { port: 7897, scheme: "http", label: "Clash Verge / Mihomo" },
+          { port: 7890, scheme: "http", label: "Clash / Mihomo" },
+          { port: 7891, scheme: "socks5", label: "Clash SOCKS5" },
+          { port: 10809, scheme: "http", label: "v2rayN HTTP" },
+          { port: 10808, scheme: "socks5", label: "v2rayN SOCKS5" },
+          { port: 20171, scheme: "http", label: "v2rayA / Sing-box" },
+          { port: 6152, scheme: "http", label: "Surge HTTP" },
+          { port: 8889, scheme: "http", label: "本地 HTTP 代理" },
+          { port: 1080, scheme: "socks5", label: "本地 SOCKS5 代理" },
+        ];
+        const probe = (c: (typeof candidates)[number]) =>
+          new Promise<{ url: string; label: string; port: number } | null>((resolveProbe) => {
+            const sock = net.createConnection({ host: "127.0.0.1", port: c.port });
+            const done = (ok: boolean) => {
+              sock.removeAllListeners();
+              sock.destroy();
+              resolveProbe(ok ? { url: `${c.scheme}://127.0.0.1:${c.port}`, label: c.label, port: c.port } : null);
+            };
+            sock.setTimeout(220);
+            sock.once("connect", () => done(true));
+            sock.once("timeout", () => done(false));
+            sock.once("error", () => done(false));
+          });
+        const detected = (await Promise.all(candidates.map(probe))).filter(
+          (x): x is NonNullable<typeof x> => x !== null
+        );
+        return this.json({ detected });
+      }
+
+      if (method === "POST" && path === "/api/screenshots/open") {
+        const dir = this.store.getResolvedScreenshotsDir();
+        mkdirSync(dir, { recursive: true });
+        if (process.platform === "darwin") {
+          spawn("open", [dir], { detached: true, stdio: "ignore" }).unref();
+        } else if (process.platform === "win32") {
+          spawn("explorer", [dir], { detached: true, stdio: "ignore" }).unref();
+        } else {
+          spawn("xdg-open", [dir], { detached: true, stdio: "ignore" }).unref();
+        }
+        return this.json({ opened: true, dir });
       }
 
       if (method === "PUT" && path === "/api/settings") {

@@ -59,6 +59,8 @@ function dialViaUpstream(
       (protocol.startsWith("socks") ? 1080 : protocol === "https:" ? 443 : 8080);
 
     const socket = net.connect({ host: proxyHost, port: proxyPort });
+    socket.setNoDelay(true);
+    socket.setKeepAlive(true, 15_000);
     socket.setTimeout(timeoutMs);
 
     const fail = (err: Error) => {
@@ -231,6 +233,8 @@ function dialViaUpstream(
 function dialDirect(targetHost: string, targetPort: number, timeoutMs = 10_000): Promise<net.Socket> {
   return new Promise((resolveSocket, rejectSocket) => {
     const socket = net.connect({ host: targetHost, port: targetPort });
+    socket.setNoDelay(true);
+    socket.setKeepAlive(true, 15_000);
     socket.setTimeout(timeoutMs);
     const fail = (err: Error) => {
       socket.destroy();
@@ -376,6 +380,8 @@ export class DmmSplitProxy {
       if (!remoteSocket.destroyed) remoteSocket.destroy();
     };
 
+    clientSocket.setNoDelay(true);
+    clientSocket.setKeepAlive(true, 15_000);
     clientSocket.once("error", cleanup);
     clientSocket.once("close", cleanup);
     remoteSocket.once("error", cleanup);

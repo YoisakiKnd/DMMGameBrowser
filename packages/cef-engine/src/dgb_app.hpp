@@ -10,6 +10,9 @@ namespace dgb::cef {
 
 struct LaunchOptions {
   std::string url = "about:blank";
+  std::string chrome_url;
+  std::string root_cache_dir;
+  std::string prewarm_profiles;
   std::string profile_dir;
   std::string proxy_server;
   std::string user_agent;
@@ -25,6 +28,7 @@ struct LaunchOptions {
   bool muted_by_default = false;
   bool cookie_only = false;
   bool ui_mode = false;
+  bool shell_mode = false;
 };
 
 LaunchOptions parse_launch_options(const std::vector<std::string>& args);

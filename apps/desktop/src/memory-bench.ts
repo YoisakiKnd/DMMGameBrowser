@@ -32,7 +32,10 @@ function classifyRole(cmd: string): string {
 }
 
 /** Collects rootPid and all descendant PIDs on macOS/Linux/Windows. */
-export function sampleProcessTree(rootPid: number): TreeMemorySnapshot {
+export function sampleProcessTree(
+  rootPid: number,
+  includeMacFootprint = false
+): TreeMemorySnapshot {
   if (process.platform === "win32") {
     // Use native Win32 C++ API via bun:ffi — zero subprocesses, zero flashing console windows!
     const native = NativeCore.sampleProcessTreeNative(rootPid);
@@ -90,7 +93,7 @@ export function sampleProcessTree(rootPid: number): TreeMemorySnapshot {
   const totalRssKb = tree.reduce((acc, p) => acc + p.rssKb, 0);
 
   let totalFootprintMb: number | null = null;
-  if (process.platform === "darwin" && tree.length > 0) {
+  if (includeMacFootprint && process.platform === "darwin" && tree.length > 0) {
     // Try macOS `footprint` (non-privileged works for our own child processes)
     let sumMb = 0;
     let ok = true;

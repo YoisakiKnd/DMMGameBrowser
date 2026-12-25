@@ -76,7 +76,7 @@ export const DEFAULT_MEMORY_PROFILE: EngineMemoryProfile = {
   userAgent:
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
   singleRendererPerGame: true,
-  maxHttpCacheMb: 128,
-  v8MaxHeapMb: 1024,
-  throttleInBackground: true,
+  maxHttpCacheMb: 512,
+  v8MaxHeapMb: 1536,
+  throttleInBackground: false,
 };

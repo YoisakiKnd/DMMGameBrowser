@@ -29,6 +29,7 @@ set(DGB_CEF_COMMON_SOURCES
   src/cookie_io.cpp
   src/dgb_app.cpp
   src/dgb_client.cpp
+  src/shell_window.cpp
 )
 
 # ==============================================================================

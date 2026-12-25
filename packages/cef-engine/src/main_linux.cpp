@@ -2,6 +2,7 @@
 #include <cstdio>
 
 #include "dgb_app.hpp"
+#include "shell_window.hpp"
 #include "include/cef_app.h"
 #include "include/cef_task.h"
 
@@ -9,7 +10,7 @@ namespace {
 
 class QuitMessageLoopTask : public CefTask {
  public:
-  void Execute() override { CefQuitMessageLoop(); }
+  void Execute() override { dgb::cef::DgbShellWindow::RequestCloseActive(); }
 
  private:
   IMPLEMENT_REFCOUNTING(QuitMessageLoopTask);
@@ -39,8 +40,10 @@ int main(int argc, char* argv[]) {
   CefSettings settings;
   settings.no_sandbox = true;
   settings.log_severity = LOGSEVERITY_ERROR;
-  if (!opts.profile_dir.empty()) {
-    CefString(&settings.root_cache_path).FromString(opts.profile_dir);
+  const std::string root_cache =
+      !opts.root_cache_dir.empty() ? opts.root_cache_dir : opts.profile_dir;
+  if (!root_cache.empty()) {
+    CefString(&settings.root_cache_path).FromString(root_cache);
   }
 
   if (!CefInitialize(main_args, settings, app.get(), nullptr)) {

@@ -38,6 +38,7 @@ constexpr const char* kDmmOuterStripScript = R"JS(
 
   const STYLE_ID = '__dgb_outer_strip_css__';
   let applying = false;
+  let verifiedOuterGameFrame = null;
 
   const ensureStyle = () => {
     if (document.getElementById(STYLE_ID)) return;
@@ -103,6 +104,9 @@ constexpr const char* kDmmOuterStripScript = R"JS(
   };
 
   const findGameFrame = () => {
+    if (verifiedOuterGameFrame && verifiedOuterGameFrame.isConnected) {
+      return verifiedOuterGameFrame;
+    }
     const direct =
       document.querySelector('iframe#game_frame') ||
       document.querySelector('iframe[name="game_frame"]') ||
@@ -114,14 +118,16 @@ constexpr const char* kDmmOuterStripScript = R"JS(
       return null;
     }
     let best = null;
-    let bestArea = 0;
+    let bestTop = Infinity;
     for (const f of document.querySelectorAll('iframe')) {
       const rect = f.getBoundingClientRect();
       const w = Number(f.getAttribute('width')) || rect.width || f.clientWidth || 0;
       const h = Number(f.getAttribute('height')) || rect.height || f.clientHeight || 0;
-      if (w >= 480 && h >= 280 && w * h > bestArea) {
-        best = f;
-        bestArea = w * h;
+      if (w >= 480 && h >= 280 && rect.top < 350) {
+        if (!best || rect.top + 80 < bestTop) {
+          best = f;
+          bestTop = rect.top;
+        }
       }
     }
     return best;
@@ -152,6 +158,11 @@ constexpr const char* kDmmOuterStripScript = R"JS(
 
       ensureStyle();
       document.documentElement.classList.add('dgb-immersive');
+      document.querySelectorAll('[data-dgb-game-frame]').forEach((el) => {
+        if (el !== frame) el.removeAttribute('data-dgb-game-frame');
+      });
+      document.querySelectorAll('[data-dgb-hide]').forEach((el) => el.removeAttribute('data-dgb-hide'));
+      document.querySelectorAll('[data-dgb-keep]').forEach((el) => el.removeAttribute('data-dgb-keep'));
       frame.setAttribute('data-dgb-game-frame', '1');
       frame.setAttribute('scrolling', 'no');
       frame.style.setProperty('width', '100vw', 'important');
@@ -176,6 +187,21 @@ constexpr const char* kDmmOuterStripScript = R"JS(
     }
   };
 
+  window.addEventListener('message', (ev) => {
+    if (!ev || !ev.data || ev.data.__dgb_has_game_canvas__ !== true) return;
+    for (const f of document.querySelectorAll('iframe')) {
+      try {
+        if (f.contentWindow === ev.source) {
+          if (verifiedOuterGameFrame !== f) {
+            verifiedOuterGameFrame = f;
+            applyStrip();
+          }
+          break;
+        }
+      } catch {}
+    }
+  });
+
   window.__DGB_APPLY_STRIP__ = applyStrip;
   window.__DGB_SET_STRIP__ = (enabled) => {
     window.__DGB_STRIP_ENABLED__ = !!enabled;
@@ -186,14 +212,21 @@ constexpr const char* kDmmOuterStripScript = R"JS(
     applyStrip();
   };
 
+  const runOuter = () => {
+    applyStrip();
+    setTimeout(applyStrip, 350);
+    setTimeout(applyStrip, 1200);
+  };
   window.addEventListener('resize', applyStrip, { passive: true });
   new MutationObserver(applyStrip).observe(document.documentElement, {
     childList: true,
     subtree: true,
   });
-  applyStrip();
-  setTimeout(applyStrip, 600);
-  setTimeout(applyStrip, 2000);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', runOuter, { once: true });
+  } else {
+    runOuter();
+  }
 })();
 )JS";
 
@@ -213,7 +246,7 @@ constexpr const char* kUniversalSubFrameGameScript = R"JS(
 
   const STYLE_ID = '__dgb_subframe_clean_css__';
   const BANNER_RE = /banner|promo|ad[-_]|ads|footer|header|notice|news|oshirase|announce|info[-_]?bar|information|campaign|discord|fanza|sns|share|recommend|spacing_top|dmm[-_]?ntg/i;
-  const NOTICE_IFRAME_RE = /notice|news|oshirase|announce|information|\/info\/|\/info\.|campaign|banner|twitter|discord|faq|help|support|ranking|doubleclick|googlesyndication|facebook|ad[-_]/i;
+  const NOTICE_IFRAME_RE = /notice|news|oshirase|announce|information|\/info[\/._-]|info\.html|maintenance|campaign|banner|twitter|x\.com|discord|faq|help|support|ranking|doubleclick|googlesyndication|facebook|ad[-_]|webview|kiyaku|terms/i;
   const OVERLAY_RE = /loading|progress|spinner|modal|dialog|ime|input|toast|overlay|splash/i;
   const HOST = (location.hostname || '').toLowerCase();
   const IS_DMM_WRAPPER_HOST =
@@ -225,6 +258,15 @@ constexpr const char* kUniversalSubFrameGameScript = R"JS(
   let naturalAspect = 0;
   let reportedKey = '';
   let observedEl = null;
+  let verifiedGameIframe = null;
+
+  const notifyParentHasGame = () => {
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ __dgb_has_game_canvas__: true }, '*');
+      }
+    } catch {}
+  };
 
   const ensureStyle = () => {
     if (document.getElementById(STYLE_ID)) return;
@@ -250,6 +292,11 @@ constexpr const char* kUniversalSubFrameGameScript = R"JS(
         height: 0 !important;
         max-height: 0 !important;
         overflow: hidden !important;
+      }
+      html.dgb-sub-clean [data-dgb-sub-soft-hide="1"] {
+        visibility: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
       }
       html.dgb-sub-clean [data-dgb-sub-keep="1"] {
         margin: 0 !important;
@@ -296,17 +343,23 @@ constexpr const char* kUniversalSubFrameGameScript = R"JS(
         border: 0 !important;
         max-width: none !important;
         max-height: none !important;
-        background: #000000 !important;
       }
     `;
     (document.head || document.documentElement).appendChild(style);
   };
 
   const findNestedGameIframe = () => {
-    // If this document already has a game canvas container (e.g. Unity WebGL / PixiJS),
+    // Highest certainty: a child frame that explicitly reported hosting a real game <canvas>!
+    if (verifiedGameIframe && verifiedGameIframe.isConnected) {
+      return verifiedGameIframe;
+    }
+
+    // If this document already hosts a game canvas or Unity/Pixi loader container,
     // any sibling <iframe> in the same document is an announcement board / news widget, NEVER the game!
     if (
-      document.querySelector('canvas#unity-canvas, #unity-container, #gameContainer, #r_canvas, canvas')
+      document.querySelector(
+        'canvas#unity-canvas, #unity-container, #gameContainer, #r_canvas, canvas, script[src*="Unity"], script[src*="loader.js"]'
+      )
     ) {
       return null;
     }
@@ -324,22 +377,25 @@ constexpr const char* kUniversalSubFrameGameScript = R"JS(
     // Game-origin pages (Layer 3, e.g. cloudfront.net) host <canvas> directly; any iframe there is a notice/info box.
     if (!IS_DMM_WRAPPER_HOST) return null;
 
+    // Wait until DOM is parsed before heuristically unwrapping generic iframes
+    // so partially-parsed pages never lock onto a notice box before the game iframe exists.
+    if (document.readyState === 'loading') return null;
+
     let best = null;
-    let bestScore = -1;
+    let bestTop = Infinity;
     for (const f of document.querySelectorAll('iframe')) {
       const meta = `${f.getAttribute('src') || ''} ${f.id || ''} ${f.name || ''} ${typeof f.className === 'string' ? f.className : ''}`;
       if (NOTICE_IFRAME_RE.test(meta)) continue;
       const rect = f.getBoundingClientRect();
       const w = Number(f.getAttribute('width')) || rect.width || f.clientWidth || 0;
       const h = Number(f.getAttribute('height')) || rect.height || f.clientHeight || 0;
-      if (w >= 400 && h >= 240) {
-        // Prefer larger iframes positioned near the top of the page (game is above notices/banners)
-        const area = w * h;
-        const topPenalty = Math.max(0, rect.top) * 200;
-        const score = area - topPenalty;
-        if (score > bestScore) {
+      // On DMM/osapi pages, the real game iframe ALWAYS sits near the top (rect.top < 350)
+      // and appears FIRST in DOM order. Announcement/oshirase/Twitter boxes sit BELOW the game
+      // (often taller, e.g. 1280x950 vs 1280x720) and must NEVER beat an earlier/topmost iframe!
+      if (w >= 480 && h >= 280 && rect.top < 350) {
+        if (!best || rect.top + 80 < bestTop) {
           best = f;
-          bestScore = score;
+          bestTop = rect.top;
         }
       }
     }
@@ -347,12 +403,21 @@ constexpr const char* kUniversalSubFrameGameScript = R"JS(
   };
 
   const findGameCanvas = () => {
+    const isReadyCanvas = (c) => {
+      if (!c) return false;
+      const rect = c.getBoundingClientRect();
+      const w = Math.max(c.width || 0, rect.width || 0, c.clientWidth || 0);
+      const h = Math.max(c.height || 0, rect.height || 0, c.clientHeight || 0);
+      // Never hijack an uninitialized 0x0 or default 300x150 canvas before Unity/Pixi boots!
+      return w >= 320 && h >= 200;
+    };
+
     const preferred =
       document.querySelector('canvas#unity-canvas') ||
       document.querySelector('#unity-container canvas') ||
       document.querySelector('#gameContainer canvas') ||
       document.querySelector('#r_canvas canvas');
-    if (preferred) return preferred;
+    if (isReadyCanvas(preferred)) return preferred;
 
     let best = null;
     let bestArea = 0;
@@ -368,41 +433,58 @@ constexpr const char* kUniversalSubFrameGameScript = R"JS(
     return best;
   };
 
-  const shouldKeepCanvasSibling = (el, isDirectParent) => {
+  const shouldKeepCanvasSibling = (el, depth) => {
     if (!el || el.nodeType !== 1) return false;
     const tag = el.tagName;
     if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'LINK') return true;
+    // Always preserve HTML5 video/audio elements (e.g. Unity VideoPlayer / opening movies / skill cutscenes)!
+    if (tag === 'VIDEO' || tag === 'AUDIO') return true;
+    if (el.querySelector && el.querySelector('video, audio')) return true;
     const idClass = `${el.id || ''} ${typeof el.className === 'string' ? el.className : ''}`;
     if (BANNER_RE.test(idClass)) return false;
-    if (!isDirectParent) return false;
+    if (depth > 1) return false;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return true;
-    if (OVERLAY_RE.test(idClass)) return true;
-    try {
-      const pos = getComputedStyle(el).position;
-      if (pos === 'absolute' || pos === 'fixed') {
-        // Keep genuine HUD/loading overlays inside the canvas container, hide external links/banners
-        if (!el.querySelector('a[href*="http"], img[src*="banner"]')) {
-          return true;
-        }
+    if (OVERLAY_RE.test(idClass)) {
+      if (!el.querySelector('a[href*="http"], img[src*="banner"]')) {
+        return true;
       }
-    } catch {}
+    }
+    if (depth === 0) {
+      try {
+        const pos = getComputedStyle(el).position;
+        if (pos === 'absolute' || pos === 'fixed') {
+          // Keep genuine HUD/loading overlays inside the canvas container, hide external links/banners
+          if (!el.querySelector('a[href*="http"], img[src*="banner"]')) {
+            return true;
+          }
+        }
+      } catch {}
+    }
     return false;
   };
 
   const clearClean = () => {
     document.documentElement.classList.remove('dgb-sub-clean');
     document.querySelectorAll('[data-dgb-sub-hide]').forEach((el) => el.removeAttribute('data-dgb-sub-hide'));
+    document.querySelectorAll('[data-dgb-sub-soft-hide]').forEach((el) => el.removeAttribute('data-dgb-sub-soft-hide'));
     document.querySelectorAll('[data-dgb-sub-keep]').forEach((el) => el.removeAttribute('data-dgb-sub-keep'));
     document.querySelectorAll('[data-dgb-sub-iframe]').forEach((el) => el.removeAttribute('data-dgb-sub-iframe'));
     document.querySelectorAll('[data-dgb-sub-canvas]').forEach((el) => {
       el.removeAttribute('data-dgb-sub-canvas');
-      el.style.position = '';
-      el.style.left = '';
-      el.style.top = '';
-      el.style.transform = '';
-      el.style.width = '';
-      el.style.height = '';
-      el.style.zIndex = '';
+      el.removeAttribute('data-dgb-applied-size');
+      // Restore original inline style instead of wiping width/height to '' (which collapses
+      // Unity WebGL canvases to 0x0 and breaks glTexStorage2D / framebuffer attachments!).
+      const orig = el.getAttribute('data-dgb-orig-style');
+      if (orig !== null) {
+        el.setAttribute('style', orig);
+        el.removeAttribute('data-dgb-orig-style');
+      } else {
+        el.style.removeProperty('position');
+        el.style.removeProperty('left');
+        el.style.removeProperty('top');
+        el.style.removeProperty('transform');
+        el.style.removeProperty('z-index');
+      }
     });
   };
 
@@ -417,8 +499,36 @@ constexpr const char* kUniversalSubFrameGameScript = R"JS(
     }
   };
 
+  let timerId = 0;
+  const scheduleApply = () => {
+    if (timerId) return;
+    // Use setTimeout instead of requestAnimationFrame because Chromium suspends rAF
+    // inside hidden/occluded iframes, which would deadlock cross-frame game detection!
+    timerId = setTimeout(() => {
+      timerId = 0;
+      applySubFrame();
+    }, 16);
+  };
+
+  window.addEventListener('message', (ev) => {
+    if (!ev || !ev.data || ev.data.__dgb_has_game_canvas__ !== true) return;
+    for (const f of document.querySelectorAll('iframe')) {
+      try {
+        if (f.contentWindow === ev.source) {
+          if (verifiedGameIframe !== f) {
+            verifiedGameIframe = f;
+            f.setAttribute('data-dgb-verified-game-iframe', '1');
+            notifyParentHasGame();
+            scheduleApply();
+          }
+          break;
+        }
+      } catch {}
+    }
+  });
+
   const ro = typeof ResizeObserver !== 'undefined'
-    ? new ResizeObserver(() => applySubFrame())
+    ? new ResizeObserver(() => scheduleApply())
     : null;
 
   const applySubFrame = () => {
@@ -430,6 +540,16 @@ constexpr const char* kUniversalSubFrameGameScript = R"JS(
         return;
       }
       if (!document.body) return;
+
+      // Immediately tell parent frames if this frame contains a Unity/Pixi game container or canvas,
+      // even while the canvas is still initializing, so parent wrappers lock onto THIS iframe!
+      if (
+        document.querySelector(
+          'canvas#unity-canvas, #unity-container, #gameContainer, #r_canvas, canvas'
+        )
+      ) {
+        notifyParentHasGame();
+      }
 
       // Priority 1: Game <canvas> ALWAYS takes precedence over any sibling <iframe>
       // (so Unity/PixiJS games never get overridden by an announcement/notice <iframe> below the canvas!)
@@ -474,7 +594,16 @@ constexpr const char* kUniversalSubFrameGameScript = R"JS(
 
         ensureStyle();
         document.documentElement.classList.add('dgb-sub-clean');
+        // Clear any stale iframe/hide markers from an earlier pass before canvas booted!
+        document.querySelectorAll('[data-dgb-sub-iframe]').forEach((el) => el.removeAttribute('data-dgb-sub-iframe'));
+        document.querySelectorAll('[data-dgb-sub-hide]').forEach((el) => el.removeAttribute('data-dgb-sub-hide'));
+        document.querySelectorAll('[data-dgb-sub-soft-hide]').forEach((el) => el.removeAttribute('data-dgb-sub-soft-hide'));
+        document.querySelectorAll('[data-dgb-sub-keep]').forEach((el) => el.removeAttribute('data-dgb-sub-keep'));
+        if (!isAlreadyStyled) {
+          canvas.setAttribute('data-dgb-orig-style', canvas.getAttribute('style') || '');
+        }
         canvas.setAttribute('data-dgb-sub-canvas', '1');
+        notifyParentHasGame();
 
         // Hide all promo banners, announcement iframes, Discord links, FANZA bars, footers & headers
         let cur = canvas;
@@ -486,7 +615,7 @@ constexpr const char* kUniversalSubFrameGameScript = R"JS(
           }
           for (const sibling of parent.children) {
             if (sibling === cur) continue;
-            if (!shouldKeepCanvasSibling(sibling, depth === 0)) {
+            if (!shouldKeepCanvasSibling(sibling, depth)) {
               sibling.setAttribute('data-dgb-sub-hide', '1');
             }
           }
@@ -495,21 +624,15 @@ constexpr const char* kUniversalSubFrameGameScript = R"JS(
         }
 
         // Fit or Fill the pure game <canvas> inside 100vw x 100vh cleanly (preserves mouse coordinates!)
+        // Guard >= 200x150 so zero-sized hidden/background views NEVER collapse Unity's WebGL backbuffer!
         const vw = window.innerWidth;
         const vh = window.innerHeight;
-        if (vw > 0 && vh > 0) {
-          if (window.__DGB_FIT_MODE__ === 'fill') {
-            canvas.style.setProperty('position', 'fixed', 'important');
-            canvas.style.setProperty('left', '0', 'important');
-            canvas.style.setProperty('top', '0', 'important');
-            canvas.style.setProperty('transform', 'none', 'important');
-            canvas.style.setProperty('width', '100vw', 'important');
-            canvas.style.setProperty('height', '100vh', 'important');
-            canvas.style.setProperty('z-index', '2147483640', 'important');
-          } else {
+        if (vw >= 200 && vh >= 150) {
+          const mode = window.__DGB_FIT_MODE__ === 'fill' ? 'fill' : 'contain';
+          let tw = vw;
+          let th = vh;
+          if (mode !== 'fill') {
             const ar = naturalAspect > 0.2 ? naturalAspect : (16 / 9);
-            let tw = vw;
-            let th = vh;
             if (vw / vh > ar) {
               th = vh;
               tw = Math.round(vh * ar);
@@ -517,13 +640,27 @@ constexpr const char* kUniversalSubFrameGameScript = R"JS(
               tw = vw;
               th = Math.round(vw / ar);
             }
-            canvas.style.setProperty('position', 'fixed', 'important');
-            canvas.style.setProperty('left', '50%', 'important');
-            canvas.style.setProperty('top', '50%', 'important');
-            canvas.style.setProperty('transform', 'translate(-50%, -50%)', 'important');
-            canvas.style.setProperty('width', tw + 'px', 'important');
-            canvas.style.setProperty('height', th + 'px', 'important');
-            canvas.style.setProperty('z-index', '2147483640', 'important');
+          }
+          const sizeKey = `${mode}:${tw}x${th}`;
+          if (canvas.getAttribute('data-dgb-applied-size') !== sizeKey) {
+            canvas.setAttribute('data-dgb-applied-size', sizeKey);
+            if (mode === 'fill') {
+              canvas.style.setProperty('position', 'fixed', 'important');
+              canvas.style.setProperty('left', '0', 'important');
+              canvas.style.setProperty('top', '0', 'important');
+              canvas.style.setProperty('transform', 'none', 'important');
+              canvas.style.setProperty('width', '100vw', 'important');
+              canvas.style.setProperty('height', '100vh', 'important');
+              canvas.style.setProperty('z-index', '2147483640', 'important');
+            } else {
+              canvas.style.setProperty('position', 'fixed', 'important');
+              canvas.style.setProperty('left', '50%', 'important');
+              canvas.style.setProperty('top', '50%', 'important');
+              canvas.style.setProperty('transform', 'translate(-50%, -50%)', 'important');
+              canvas.style.setProperty('width', tw + 'px', 'important');
+              canvas.style.setProperty('height', th + 'px', 'important');
+              canvas.style.setProperty('z-index', '2147483640', 'important');
+            }
           }
         }
         return;
@@ -540,9 +677,17 @@ constexpr const char* kUniversalSubFrameGameScript = R"JS(
         }
         ensureStyle();
         document.documentElement.classList.add('dgb-sub-clean');
+        // Clear stale markers in case we switched from a fallback iframe to a verified game iframe!
+        document.querySelectorAll('[data-dgb-sub-iframe]').forEach((el) => {
+          if (el !== nestedIframe) el.removeAttribute('data-dgb-sub-iframe');
+        });
+        document.querySelectorAll('[data-dgb-sub-hide]').forEach((el) => el.removeAttribute('data-dgb-sub-hide'));
+        document.querySelectorAll('[data-dgb-sub-soft-hide]').forEach((el) => el.removeAttribute('data-dgb-sub-soft-hide'));
+        document.querySelectorAll('[data-dgb-sub-keep]').forEach((el) => el.removeAttribute('data-dgb-sub-keep'));
         nestedIframe.setAttribute('data-dgb-sub-iframe', '1');
         nestedIframe.setAttribute('scrolling', 'no');
 
+        const isVerified = (nestedIframe === verifiedGameIframe);
         let cur = nestedIframe;
         while (cur && cur !== document.body && cur.parentElement) {
           const parent = cur.parentElement;
@@ -551,7 +696,14 @@ constexpr const char* kUniversalSubFrameGameScript = R"JS(
           }
           for (const sibling of parent.children) {
             if (sibling !== cur && sibling.tagName !== 'SCRIPT' && sibling.tagName !== 'STYLE') {
-              sibling.setAttribute('data-dgb-sub-hide', '1');
+              // Until a child iframe proves it hosts the game <canvas>, soft-hide other
+              // iframe-bearing siblings instead of display:none so the real game iframe can
+              // still finish loading and send __dgb_has_game_canvas__ to take over!
+              const hasOtherIframe =
+                !isVerified &&
+                (sibling.tagName === 'IFRAME' ||
+                  (sibling.querySelector && sibling.querySelector('iframe')));
+              sibling.setAttribute(hasOtherIframe ? 'data-dgb-sub-soft-hide' : 'data-dgb-sub-hide', '1');
             }
           }
           cur = parent;
@@ -572,18 +724,23 @@ constexpr const char* kUniversalSubFrameGameScript = R"JS(
     applySubFrame();
   };
 
-  window.addEventListener('resize', applySubFrame, { passive: true });
-  new MutationObserver(applySubFrame).observe(document.documentElement, {
+  const runSub = () => {
+    applySubFrame();
+    setTimeout(applySubFrame, 300);
+    setTimeout(applySubFrame, 1000);
+    setTimeout(applySubFrame, 2500);
+    setTimeout(applySubFrame, 5000);
+  };
+  window.addEventListener('resize', scheduleApply, { passive: true });
+  new MutationObserver(scheduleApply).observe(document.documentElement, {
     childList: true,
     subtree: true,
-    attributes: true,
-    attributeFilter: ['width', 'height', 'style'],
   });
-  applySubFrame();
-  setTimeout(applySubFrame, 300);
-  setTimeout(applySubFrame, 1000);
-  setTimeout(applySubFrame, 2500);
-  setTimeout(applySubFrame, 5000);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', runSub, { once: true });
+  } else {
+    runSub();
+  }
 })();
 )JS";
 
@@ -665,9 +822,29 @@ bool DgbClient::OnBeforeDownload(
   return false;
 }
 
+bool DgbClient::OnBeforeUnloadDialog(
+    CefRefPtr<CefBrowser> /*browser*/,
+    const CefString& /*message_text*/,
+    bool /*is_reload*/,
+    CefRefPtr<CefJSDialogCallback> callback) {
+  CEF_REQUIRE_UI_THREAD();
+  if (callback) {
+    callback->Continue(true, CefString());
+    return true;
+  }
+  return false;
+}
+
 void DgbClient::OnTitleChange(CefRefPtr<CefBrowser> browser,
                               const CefString& title) {
   CEF_REQUIRE_UI_THREAD();
+  const std::string utf8 = title.ToString();
+  if (shell_hosted_) {
+    if (shell_cbs_.on_title_change) {
+      shell_cbs_.on_title_change(utf8);
+    }
+    return;
+  }
 #if defined(OS_WIN)
   if (browser && browser->GetHost()) {
     CefWindowHandle hwnd = browser->GetHost()->GetWindowHandle();
@@ -678,15 +855,15 @@ void DgbClient::OnTitleChange(CefRefPtr<CefBrowser> browser,
 #else
   (void)browser;
 #endif
-  std::fprintf(stdout, "[DGB-CEF] Title: %s\n", title.ToString().c_str());
+  std::fprintf(stdout, "[DGB-CEF] Title: %s\n", utf8.c_str());
   std::fflush(stdout);
 }
 
 bool DgbClient::OnConsoleMessage(CefRefPtr<CefBrowser> browser,
-                                 cef_log_severity_t /*level*/,
+                                 cef_log_severity_t level,
                                  const CefString& message,
-                                 const CefString& /*source*/,
-                                 int /*line*/) {
+                                 const CefString& source,
+                                 int line) {
   CEF_REQUIRE_UI_THREAD();
   const std::string msg = message.ToString();
   constexpr const char* kPrefix = "[DGB-SIZE] ";
@@ -700,9 +877,11 @@ bool DgbClient::OnConsoleMessage(CefRefPtr<CefBrowser> browser,
         const bool first_detect = (detected_game_w_ == 0 && detected_game_h_ == 0);
         detected_game_w_ = w;
         detected_game_h_ = h;
-        // Automatically snap the game window client area once when a game's exact
-        // native canvas size is first detected (only if not currently fullscreen).
-        if (first_detect && !ui_mode_ && !fullscreen_ && browser && browser->GetHost()) {
+        if (shell_hosted_) {
+          if (shell_cbs_.on_game_size_detected) {
+            shell_cbs_.on_game_size_detected(w, h);
+          }
+        } else if (first_detect && !ui_mode_ && !fullscreen_ && browser && browser->GetHost()) {
           resize_window_client_area(browser->GetHost()->GetWindowHandle(), w, h);
           std::fprintf(stdout, "[DGB-CEF] Auto-fitted window client area to %dx%d\n", w, h);
           std::fflush(stdout);
@@ -710,6 +889,11 @@ bool DgbClient::OnConsoleMessage(CefRefPtr<CefBrowser> browser,
       }
     }
     return true;
+  }
+  if (level >= LOGSEVERITY_ERROR) {
+    std::fprintf(stdout, "[DGB-CEF] [JS-ERR] %s (%s:%d)\n",
+                 msg.c_str(), source.ToString().c_str(), line);
+    std::fflush(stdout);
   }
   return false;
 }
@@ -719,7 +903,7 @@ bool DgbClient::OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
                               CefEventHandle /*os_event*/,
                               bool* /*is_keyboard_shortcut*/) {
   CEF_REQUIRE_UI_THREAD();
-  if (ui_mode_ || event.type != KEYEVENT_RAWKEYDOWN || !browser || !browser->GetHost()) {
+  if (event.type != KEYEVENT_RAWKEYDOWN || !browser || !browser->GetHost()) {
     return false;
   }
 
@@ -730,108 +914,227 @@ bool DgbClient::OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
   const bool alt = (event.modifiers & EVENTFLAG_ALT_DOWN) != 0;
   const int vk = event.windows_key_code;
 
+  // F11 or Alt + Enter works even in UI/Library tab when shell-hosted
+  if (vk == 0x7A || (alt && !primary && !shift && vk == 0x0D)) {
+    if (shell_hosted_ && shell_cbs_.on_toggle_fullscreen) {
+      shell_cbs_.on_toggle_fullscreen();
+      return true;
+    }
+    if (!ui_mode_) {
+      fullscreen_ = !fullscreen_;
+      toggle_window_fullscreen(browser->GetHost()->GetWindowHandle());
+      show_osd_toast(browser, fullscreen_ ? "Fullscreen ON (F11 / Alt+Enter)" : "Windowed Mode");
+      return true;
+    }
+  }
+
+  // F12 or Cmd/Ctrl + Shift + I: Open Chromium DevTools inspector window
+  if (vk == 0x7B || (primary && shift && !alt && vk == 'I')) {
+    CefWindowInfo dev_win;
+#if defined(OS_WIN)
+    dev_win.SetAsPopup(nullptr, "DMMGameBrowser DevTools");
+#endif
+    CefBrowserSettings dev_settings;
+    browser->GetHost()->ShowDevTools(dev_win, nullptr, dev_settings, CefPoint());
+    return true;
+  }
+
+  // Cmd/Ctrl + B: Toggle Arc-style left sidebar rail
+  if (primary && !shift && !alt && vk == 'B' && shell_hosted_ && shell_cbs_.on_toggle_sidebar) {
+    shell_cbs_.on_toggle_sidebar();
+    return true;
+  }
+
+  // Cmd/Ctrl + W: Close active game tab (never closes the pinned Library tab or whole app)
+  if (primary && !shift && !alt && vk == 'W' && shell_hosted_ && shell_cbs_.on_close_active_tab) {
+    shell_cbs_.on_close_active_tab();
+    return true;
+  }
+
+  // Cmd/Ctrl + [ or ]: Cycle previous / next open tab
+  if (primary && !shift && !alt && (vk == 0xDB || vk == 0xDD) && shell_hosted_ && shell_cbs_.on_cycle_tab) {
+    shell_cbs_.on_cycle_tab(vk == 0xDB ? -1 : 1);
+    return true;
+  }
+
+  if (ui_mode_) {
+    return false;
+  }
+
   // F5 or Cmd/Ctrl + R: Reload
   if (vk == 0x74 || (primary && !shift && vk == 'R')) {
-    browser->Reload();
-    show_osd_toast(browser, "Reloading game...");
+    action_reload();
     return true;
   }
 
   // Cmd/Ctrl + M: Toggle audio mute
   if (primary && !shift && vk == 'M') {
-    const bool next_muted = !browser->GetHost()->IsAudioMuted();
-    browser->GetHost()->SetAudioMuted(next_muted);
-    std::fprintf(stdout, "[DGB-CEF] Audio muted=%d\n", next_muted ? 1 : 0);
-    std::fflush(stdout);
-    show_osd_toast(browser, next_muted ? "Muted (Cmd/Ctrl+M)" : "Unmuted");
+    action_toggle_mute();
     return true;
   }
 
   // Cmd/Ctrl + Shift + T: Toggle always-on-top
   if (primary && shift && vk == 'T') {
-    always_on_top_ = !always_on_top_;
-    set_window_always_on_top(browser->GetHost()->GetWindowHandle(), always_on_top_);
-    std::fprintf(stdout, "[DGB-CEF] AlwaysOnTop=%d\n", always_on_top_ ? 1 : 0);
-    std::fflush(stdout);
-    show_osd_toast(browser, always_on_top_ ? "Always on Top: ON" : "Always on Top: OFF");
+    if (shell_hosted_ && shell_cbs_.on_toggle_top) {
+      shell_cbs_.on_toggle_top();
+    } else {
+      always_on_top_ = !always_on_top_;
+      set_window_always_on_top(browser->GetHost()->GetWindowHandle(), always_on_top_);
+      show_osd_toast(browser, always_on_top_ ? "Always on Top: ON" : "Always on Top: OFF");
+    }
     return true;
   }
 
   // Cmd/Ctrl + Shift + H: Boss Key (mute audio immediately + hide/minimize window)
   if (primary && shift && vk == 'H') {
-    browser->GetHost()->SetAudioMuted(true);
-    hide_window_boss_key(browser->GetHost()->GetWindowHandle());
-    std::fprintf(stdout, "[DGB-CEF] Boss key triggered (muted & hidden)\n");
-    std::fflush(stdout);
+    if (shell_hosted_ && shell_cbs_.on_boss_key) {
+      shell_cbs_.on_boss_key();
+    } else {
+      set_muted(true);
+      hide_window_boss_key(browser->GetHost()->GetWindowHandle());
+    }
     return true;
   }
 
   // Cmd/Ctrl + Shift + S: Capture lossless PNG screenshot via CDP
   if (primary && shift && vk == 'S') {
-    trigger_screenshot(browser);
+    action_screenshot();
     return true;
   }
 
-  // F11 or Alt + Enter: Toggle native borderless fullscreen
-  if (vk == 0x7A || (alt && !primary && !shift && vk == 0x0D)) {
-    fullscreen_ = !fullscreen_;
-    toggle_window_fullscreen(browser->GetHost()->GetWindowHandle());
-    show_osd_toast(browser, fullscreen_ ? "Fullscreen ON (F11 / Alt+Enter)" : "Windowed Mode");
-    return true;
-  }
-
-  // Cmd/Ctrl + 1: Snap window client area 1:1 to game's native resolution (e.g. 1200x720)
+  // Cmd/Ctrl + 1: Snap window client area 1:1 to game's native resolution
   if (primary && !shift && vk == '1') {
-    if (fullscreen_) {
-      fullscreen_ = false;
-      toggle_window_fullscreen(browser->GetHost()->GetWindowHandle());
-    }
-    const int target_w = detected_game_w_ > 0 ? detected_game_w_ : initial_width_;
-    const int target_h = detected_game_h_ > 0 ? detected_game_h_ : initial_height_;
-    resize_window_client_area(browser->GetHost()->GetWindowHandle(), target_w, target_h);
-    show_osd_toast(browser, "Snapped 1:1 (" + std::to_string(target_w) + "x" +
-                                std::to_string(target_h) + ")");
+    action_snap_1x1();
     return true;
   }
 
   // Cmd/Ctrl + 2: Toggle Fit (aspect-locked full view) vs Fill (edge-to-edge) across all frames
   if (primary && !shift && vk == '2') {
-    fill_mode_ = !fill_mode_;
-    const std::string mode = fill_mode_ ? "fill" : "contain";
-    broadcast_js(browser,
-                 "if (typeof window.__DGB_SET_FIT_MODE__ === 'function') "
-                 "window.__DGB_SET_FIT_MODE__('" + mode + "');");
-    show_osd_toast(browser, fill_mode_ ? "Scale: Fill Edge-to-Edge (Ctrl+2)"
-                                       : "Scale: Fit Aspect-Locked (Ctrl+2)");
+    action_toggle_fit();
     return true;
   }
 
   // Cmd/Ctrl + Shift + D: Toggle immersive game-only mode across ALL frames
   if (primary && shift && vk == 'D') {
-    strip_shell_active_ = !strip_shell_active_;
-    const std::string flag = strip_shell_active_ ? "true" : "false";
-    broadcast_js(browser,
-                 "if (typeof window.__DGB_SET_STRIP__ === 'function') "
-                 "window.__DGB_SET_STRIP__(" + flag + ");");
-    show_osd_toast(browser, strip_shell_active_ ? "Pure Game Mode: ON (Ctrl+Shift+D)"
-                                                : "Full DMM Web Mode: ON (Ctrl+Shift+D)");
+    action_toggle_strip();
     return true;
   }
 
   // Cmd/Ctrl + Shift + E: Extract innermost game source iframe URL and open it directly full-window
   if (primary && shift && vk == 'E') {
-    extract_and_open_game_source(browser);
+    action_extract_source();
     return true;
   }
 
-  // Alt + Left: Navigate back (useful to return to DMM wrapper after Ctrl+Shift+E)
+  // Alt + Left: Navigate back
   if (alt && !primary && !shift && vk == 0x25 && browser->CanGoBack()) {
-    browser->GoBack();
-    show_osd_toast(browser, "Navigated Back");
+    action_back();
     return true;
   }
 
   return false;
+}
+
+CefRefPtr<CefBrowser> DgbClient::primary_browser() const {
+  return browsers_.empty() ? nullptr : browsers_.front();
+}
+
+void DgbClient::action_back() {
+  CEF_REQUIRE_UI_THREAD();
+  auto browser = primary_browser();
+  if (browser && browser->CanGoBack()) {
+    browser->GoBack();
+    show_osd_toast(browser, "Navigated Back");
+  }
+}
+
+void DgbClient::action_reload() {
+  CEF_REQUIRE_UI_THREAD();
+  auto browser = primary_browser();
+  if (browser) {
+    browser->Reload();
+    show_osd_toast(browser, "Reloading game...");
+  }
+}
+
+void DgbClient::action_extract_source() {
+  CEF_REQUIRE_UI_THREAD();
+  if (auto browser = primary_browser()) {
+    extract_and_open_game_source(browser);
+  }
+}
+
+void DgbClient::action_toggle_strip() {
+  CEF_REQUIRE_UI_THREAD();
+  auto browser = primary_browser();
+  if (!browser) return;
+  strip_shell_active_ = !strip_shell_active_;
+  const std::string flag = strip_shell_active_ ? "true" : "false";
+  broadcast_js(browser,
+               "if (typeof window.__DGB_SET_STRIP__ === 'function') "
+               "window.__DGB_SET_STRIP__(" + flag + ");");
+  show_osd_toast(browser, strip_shell_active_ ? "Pure Game Mode: ON (Ctrl+Shift+D)"
+                                              : "Full DMM Web Mode: ON (Ctrl+Shift+D)");
+  if (shell_cbs_.on_state_changed) shell_cbs_.on_state_changed();
+}
+
+void DgbClient::action_toggle_fit() {
+  CEF_REQUIRE_UI_THREAD();
+  auto browser = primary_browser();
+  if (!browser) return;
+  fill_mode_ = !fill_mode_;
+  const std::string mode = fill_mode_ ? "fill" : "contain";
+  broadcast_js(browser,
+               "if (typeof window.__DGB_SET_FIT_MODE__ === 'function') "
+               "window.__DGB_SET_FIT_MODE__('" + mode + "');");
+  show_osd_toast(browser, fill_mode_ ? "Scale: Fill Edge-to-Edge (Ctrl+2)"
+                                     : "Scale: Fit Aspect-Locked (Ctrl+2)");
+  if (shell_cbs_.on_state_changed) shell_cbs_.on_state_changed();
+}
+
+void DgbClient::action_snap_1x1() {
+  CEF_REQUIRE_UI_THREAD();
+  auto browser = primary_browser();
+  if (!browser || !browser->GetHost()) return;
+  const int target_w = detected_game_w_ > 0 ? detected_game_w_ : initial_width_;
+  const int target_h = detected_game_h_ > 0 ? detected_game_h_ : initial_height_;
+  if (shell_hosted_ && shell_cbs_.on_snap_1x1) {
+    shell_cbs_.on_snap_1x1(target_w, target_h);
+  } else {
+    if (fullscreen_) {
+      fullscreen_ = false;
+      toggle_window_fullscreen(browser->GetHost()->GetWindowHandle());
+    }
+    resize_window_client_area(browser->GetHost()->GetWindowHandle(), target_w, target_h);
+  }
+  show_osd_toast(browser, "Snapped 1:1 (" + std::to_string(target_w) + "x" +
+                              std::to_string(target_h) + ")");
+}
+
+void DgbClient::set_muted(bool muted) {
+  CEF_REQUIRE_UI_THREAD();
+  auto browser = primary_browser();
+  is_muted_ = muted;
+  if (browser && browser->GetHost()) {
+    browser->GetHost()->SetAudioMuted(muted);
+  }
+  if (shell_cbs_.on_state_changed) shell_cbs_.on_state_changed();
+}
+
+void DgbClient::action_toggle_mute() {
+  CEF_REQUIRE_UI_THREAD();
+  auto browser = primary_browser();
+  if (!browser || !browser->GetHost()) return;
+  const bool next_muted = !browser->GetHost()->IsAudioMuted();
+  set_muted(next_muted);
+  show_osd_toast(browser, next_muted ? "Muted (Cmd/Ctrl+M)" : "Unmuted");
+}
+
+void DgbClient::action_screenshot() {
+  CEF_REQUIRE_UI_THREAD();
+  if (auto browser = primary_browser()) {
+    trigger_screenshot(browser);
+  }
 }
 
 void DgbClient::trigger_screenshot(CefRefPtr<CefBrowser> browser) {
@@ -901,6 +1204,9 @@ void DgbClient::OnDevToolsMethodResult(CefRefPtr<CefBrowser> browser,
                png_bytes.size(), target_path.c_str());
   std::fflush(stdout);
   show_osd_toast(browser, "Screenshot saved: " + fs::path(target_path).filename().string());
+  if (shell_cbs_.on_screenshot_saved) {
+    shell_cbs_.on_screenshot_saved(target_path);
+  }
 }
 
 void DgbClient::broadcast_js(CefRefPtr<CefBrowser> browser,
@@ -1022,9 +1328,12 @@ void DgbClient::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
   CEF_REQUIRE_UI_THREAD();
   browsers_.push_back(browser);
   if (browser && browser->GetHost()) {
-    // Ensure client (content) area matches exact configured dimensions without OS borders clipping it
-    resize_window_client_area(browser->GetHost()->GetWindowHandle(),
-                              initial_width_, initial_height_);
+    if (!shell_hosted_) {
+      // Ensure client (content) area matches exact configured dimensions without OS borders clipping it
+      resize_window_client_area(browser->GetHost()->GetWindowHandle(),
+                                initial_width_, initial_height_);
+    }
+    is_muted_ = muted_by_default_;
     if (muted_by_default_) {
       browser->GetHost()->SetAudioMuted(true);
     }
@@ -1032,9 +1341,9 @@ void DgbClient::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
         browser->GetHost()->AddDevToolsMessageObserver(this);
   }
   std::fprintf(stdout,
-               "[DGB-CEF] Browser created (id=%d, Alloy runtime, client=%dx%d, muted=%d)\n",
-               browser->GetIdentifier(), initial_width_, initial_height_,
-               muted_by_default_ ? 1 : 0);
+               "[DGB-CEF] Browser created (id=%d, Alloy runtime, shell=%d, client=%dx%d, muted=%d)\n",
+               browser->GetIdentifier(), shell_hosted_ ? 1 : 0, initial_width_,
+               initial_height_, muted_by_default_ ? 1 : 0);
   std::fflush(stdout);
 }
 
@@ -1049,7 +1358,17 @@ void DgbClient::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
       break;
     }
   }
-  if (browsers_.empty()) {
+  if (browsers_.empty() && shell_hosted_) {
+    // Move callback out and clear shell_cbs_ BEFORE invoking so there is ZERO
+    // CefRefPtr reference cycle between DgbShellWindow and DgbClient!
+    auto cb = std::move(shell_cbs_.on_before_close);
+    shell_cbs_ = {};
+    if (cb) {
+      cb();
+    }
+    return;
+  }
+  if (browsers_.empty() && !shell_hosted_) {
     std::fprintf(stdout, "[DGB-CEF] Last window closed (blocked requests=%lld)\n",
                  static_cast<long long>(blocked_count_.load()));
     std::fflush(stdout);
@@ -1063,6 +1382,28 @@ void DgbClient::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   }
 }
 
+void DgbClient::OnLoadStart(CefRefPtr<CefBrowser> /*browser*/,
+                            CefRefPtr<CefFrame> frame,
+                            TransitionType /*transition_type*/) {
+  CEF_REQUIRE_UI_THREAD();
+  if (!frame || !strip_shell_) return;
+  const std::string url = frame->GetURL().ToString();
+  if (url.rfind("http://", 0) != 0 && url.rfind("https://", 0) != 0) return;
+
+  // Early injection at navigation commit (runs immediately on DOMContentLoaded instead of
+  // waiting seconds for all outer promo images / trackers to finish for OnLoadEnd!).
+  if (frame->IsMain()) {
+    const bool is_dmm_portal_host =
+        url.find("games.dmm.com") != std::string::npos ||
+        url.find("games.dmm.co.jp") != std::string::npos;
+    frame->ExecuteJavaScript(
+        is_dmm_portal_host ? kDmmOuterStripScript : kUniversalSubFrameGameScript,
+        url, 0);
+  } else {
+    frame->ExecuteJavaScript(kUniversalSubFrameGameScript, url, 0);
+  }
+}
+
 void DgbClient::OnLoadEnd(CefRefPtr<CefBrowser> /*browser*/,
                           CefRefPtr<CefFrame> frame,
                           int httpStatusCode) {
@@ -1073,6 +1414,9 @@ void DgbClient::OnLoadEnd(CefRefPtr<CefBrowser> /*browser*/,
   if (frame->IsMain()) {
     detected_game_w_ = 0;
     detected_game_h_ = 0;
+    if (shell_cbs_.on_url_change) {
+      shell_cbs_.on_url_change(url);
+    }
     std::fprintf(stdout,
                  "[DGB-CEF] Main frame loaded (status=%d, blocked=%lld): %s\n",
                  httpStatusCode,
@@ -1114,6 +1458,21 @@ void DgbClient::OnLoadEnd(CefRefPtr<CefBrowser> /*browser*/,
   }
 }
 
+void DgbClient::OnLoadError(CefRefPtr<CefBrowser> /*browser*/,
+                            CefRefPtr<CefFrame> frame,
+                            ErrorCode errorCode,
+                            const CefString& errorText,
+                            const CefString& failedUrl) {
+  CEF_REQUIRE_UI_THREAD();
+  if (errorCode == ERR_ABORTED) return;
+  std::fprintf(stdout, "[DGB-CEF] [LOAD-ERR] code=%d (%s) frame=%s url=%s\n",
+               static_cast<int>(errorCode),
+               errorText.ToString().c_str(),
+               (frame && frame->IsMain()) ? "main" : "sub",
+               failedUrl.ToString().c_str());
+  std::fflush(stdout);
+}
+
 CefRefPtr<CefResourceRequestHandler> DgbClient::GetResourceRequestHandler(
     CefRefPtr<CefBrowser> /*browser*/,
     CefRefPtr<CefFrame> /*frame*/,
@@ -1134,7 +1493,12 @@ CefResourceRequestHandler::ReturnValue DgbClient::OnBeforeResourceLoad(
 
   const std::string url = request->GetURL().ToString();
   if (ad_blocker_.should_block_url(url)) {
-    blocked_count_.fetch_add(1, std::memory_order_relaxed);
+    const auto n = blocked_count_.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (n <= 16) {
+      std::fprintf(stdout, "[DGB-CEF] [BLOCKED #%lld] %s\n",
+                   static_cast<long long>(n), url.c_str());
+      std::fflush(stdout);
+    }
     return RV_CANCEL;
   }
   return RV_CONTINUE;

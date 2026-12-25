@@ -7,6 +7,7 @@
 
 #include "cookie_io.hpp"
 #include "dgb_client.hpp"
+#include "shell_window.hpp"
 #include "include/cef_browser.h"
 #include "include/wrapper/cef_helpers.h"
 
@@ -34,6 +35,12 @@ LaunchOptions parse_launch_options(const std::vector<std::string>& args) {
     std::string_view arg(item);
     if (starts_with(arg, "--dgb-url=")) {
       opts.url = std::string(arg.substr(10));
+    } else if (starts_with(arg, "--dgb-chrome-url=")) {
+      opts.chrome_url = std::string(arg.substr(17));
+    } else if (starts_with(arg, "--dgb-root-cache-dir=")) {
+      opts.root_cache_dir = std::string(arg.substr(21));
+    } else if (starts_with(arg, "--dgb-prewarm-profiles=")) {
+      opts.prewarm_profiles = std::string(arg.substr(23));
     } else if (starts_with(arg, "--dgb-profile-dir=")) {
       opts.profile_dir = std::string(arg.substr(18));
     } else if (starts_with(arg, "--dgb-proxy=")) {
@@ -51,6 +58,8 @@ LaunchOptions parse_launch_options(const std::vector<std::string>& args) {
     } else if (arg == "--dgb-ui-mode=1") {
       opts.ui_mode = true;
       opts.strip_shell = false;
+    } else if (arg == "--dgb-shell-mode=1") {
+      opts.shell_mode = true;
     } else if (arg == "--dgb-cookie-only=1") {
       opts.cookie_only = true;
     } else if (starts_with(arg, "--dgb-width=")) {
@@ -95,14 +104,23 @@ void DgbApp::OnBeforeCommandLineProcessing(
   command_line->AppendSwitch("use-mock-keychain");
 #endif
 
-  // Ensure WebGL / WebGL2 (Unity WebGL, PixiJS, Live2D, etc.) works reliably on
-  // all GPUs and preserves SwiftShader fallback (Chromium 135+ disables it by default).
+  // Keep WebGL / Wasm / GPU rasterization fast and allow background game tabs
+  // to finish booting & keep running expeditions/auto-battle without timer throttling.
+  command_line->AppendSwitch("no-first-run");
+  command_line->AppendSwitch("no-default-browser-check");
+  command_line->AppendSwitch("disable-default-apps");
   command_line->AppendSwitch("ignore-gpu-blocklist");
   command_line->AppendSwitch("enable-webgl");
   command_line->AppendSwitch("enable-gpu-rasterization");
   command_line->AppendSwitch("enable-unsafe-swiftshader");
+  command_line->AppendSwitchWithValue("autoplay-policy", "no-user-gesture-required");
+  command_line->AppendSwitch("disable-background-timer-throttling");
+  command_line->AppendSwitch("disable-renderer-backgrounding");
+  command_line->AppendSwitch("disable-backgrounding-occluded-windows");
 
-  if (!opts_.proxy_server.empty()) {
+  // In shell mode, proxy is managed dynamically via CefRequestContext::SetPreference
+  // so toggling the split proxy takes effect immediately on all open tabs without restart!
+  if (!opts_.shell_mode && !opts_.proxy_server.empty()) {
     command_line->AppendSwitchWithValue("proxy-server", opts_.proxy_server);
   }
   if (!opts_.user_agent.empty()) {
@@ -110,10 +128,12 @@ void DgbApp::OnBeforeCommandLineProcessing(
   }
 
   if (opts_.low_memory) {
-    // Low-memory Chromium flags tailored for dedicated DMM/FANZA game windows.
+    // Low-memory Chromium flags tailored for dedicated DMM/FANZA game windows,
+    // without crippling V8/Wasm JIT compilation speed (--optimize-for-size removed).
     command_line->AppendSwitchWithValue(
         "disable-features",
-        "BackForwardCache,Prerender2,OptimizationHints,MediaRouter,Translate");
+        "BackForwardCache,Prerender2,OptimizationHints,MediaRouter,Translate,"
+        "CalculateNativeWinOcclusion,IntensiveWakeUpThrottling,AutofillServerCommunication");
     command_line->AppendSwitch("disable-background-networking");
     command_line->AppendSwitch("disable-component-update");
     command_line->AppendSwitch("disable-domain-reliability");
@@ -121,7 +141,10 @@ void DgbApp::OnBeforeCommandLineProcessing(
     command_line->AppendSwitch("disable-spell-checking");
     command_line->AppendSwitch("disable-extensions");
     command_line->AppendSwitch("disable-site-isolation-trials");
-    command_line->AppendSwitchWithValue("renderer-process-limit", "1");
+    // In unified multi-tab shell mode, allow up to 4 renderers so Unity WebGL / Wasm
+    // boot never blocks the sidebar UI or parallel game tabs.
+    command_line->AppendSwitchWithValue("renderer-process-limit",
+                                        opts_.shell_mode ? "4" : "2");
 
     if (opts_.max_http_cache_mb > 0) {
       const int64_t bytes =
@@ -130,11 +153,11 @@ void DgbApp::OnBeforeCommandLineProcessing(
                                           std::to_string(bytes));
     }
 
-    std::string js_flags = "--optimize-for-size";
     if (opts_.v8_max_heap_mb > 0) {
-      js_flags += " --max-old-space-size=" + std::to_string(opts_.v8_max_heap_mb);
+      command_line->AppendSwitchWithValue(
+          "js-flags",
+          "--max-old-space-size=" + std::to_string(opts_.v8_max_heap_mb));
     }
-    command_line->AppendSwitchWithValue("js-flags", js_flags);
   }
 }
 
@@ -160,6 +183,11 @@ void DgbApp::OnContextInitialized() {
     } else {
       run_export_then_quit();
     }
+    return;
+  }
+
+  if (opts_.shell_mode) {
+    DgbShellWindow::Create(opts_);
     return;
   }
 

@@ -6,12 +6,25 @@ const ROOT = resolve(import.meta.dir, "..");
 const THIRD_PARTY = resolve(ROOT, "third_party");
 const CEF_DIR = resolve(THIRD_PARTY, "cef");
 
+const DEVOLUTIONS_CEF_RELEASE = "v158.0.7-6";
+const DEVOLUTIONS_CEF_VERSION = "158.0.7";
+
 function getArg(flag: string): string | undefined {
   const idx = process.argv.indexOf(flag);
   if (idx !== -1 && process.argv[idx + 1]) return process.argv[idx + 1];
   const prefix = `${flag}=`;
   const found = process.argv.find((a) => a.startsWith(prefix));
   return found ? found.slice(prefix.length) : undefined;
+}
+
+function detectDevolutionsTarget(): string {
+  if (process.platform === "darwin" && process.arch === "arm64") return "macos-arm64";
+  if (process.platform === "darwin" && process.arch === "x64") return "macos-x64";
+  if (process.platform === "win32" && process.arch === "x64") return "windows-x64";
+  if (process.platform === "win32" && process.arch === "arm64") return "windows-arm64";
+  if (process.platform === "linux" && process.arch === "x64") return "linux-x64";
+  if (process.platform === "linux" && process.arch === "arm64") return "linux-arm64";
+  throw new Error(`Unsupported platform: ${process.platform}/${process.arch}`);
 }
 
 function detectCefPlatform(): string {
@@ -37,6 +50,21 @@ async function resolveDownloadTarget(): Promise<{
       downloadUrl: customUrl,
       fileName,
       label: `custom build (${fileName})`,
+    };
+  }
+
+  // Default: Devolutions/cef-distro (CEF 158 minimal WITH proprietary H.264 / AAC / HEVC codecs!)
+  // Official Spotify CEF builds omit H.264/AAC, causing Unity WebGL DMM/FANZA games (e.g.
+  // Twinkle Star Knights) to fail media demuxing with DEMUXER_ERROR_NO_SUPPORTED_STREAMS.
+  const useSpotify = process.argv.includes("--spotify") || process.env.DGB_CEF_SOURCE === "spotify";
+  if (!useSpotify) {
+    const target = detectDevolutionsTarget();
+    const fileName = `cef-${DEVOLUTIONS_CEF_VERSION}-${target}.tar.xz`;
+    const downloadUrl = `https://github.com/Devolutions/cef-distro/releases/download/${DEVOLUTIONS_CEF_RELEASE}/${fileName}`;
+    return {
+      downloadUrl,
+      fileName,
+      label: `CEF ${DEVOLUTIONS_CEF_VERSION} (${target}, H.264/AAC/HEVC proprietary codecs)`,
     };
   }
 

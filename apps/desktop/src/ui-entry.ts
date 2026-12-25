@@ -152,8 +152,24 @@ async function runWithServer(
     if (shuttingDown) return;
     shuttingDown = true;
     console.log("\n[DGB Launcher] Shutting down...");
-    if (uiWindowChild && !uiWindowChild.killed) {
-      uiWindowChild.kill("SIGTERM");
+    if (launcher.shell.isAttached()) {
+      launcher.shell.quit();
+    }
+    if (uiWindowChild && !uiWindowChild.killed && uiWindowChild.exitCode === null) {
+      // Wait up to 2s for CEF to finish closing browsers & CefShutdown() cleanly
+      // so macOS never pops up an "unexpectedly quit" crash dialog on Ctrl+C.
+      await new Promise<void>((resolveWait) => {
+        const timer = setTimeout(() => {
+          if (uiWindowChild && uiWindowChild.exitCode === null) {
+            uiWindowChild.kill("SIGTERM");
+          }
+          resolveWait();
+        }, 2000);
+        uiWindowChild!.once("exit", () => {
+          clearTimeout(timer);
+          resolveWait();
+        });
+      });
     }
     await launcher.stop();
     process.exit(0);
@@ -164,28 +180,50 @@ async function runWithServer(
 
   if (!noOpen) {
     if (!preferExternalBrowser && cefBin) {
-      // Open the WinUI 3 launcher inside a dedicated native CEF Alloy desktop window.
-      // Give it an explicit isolated root_cache_path inside dataRoot so CEF 120+ never
-      // falls back to %LocalAppData%\CEF\User Data (which wrote to C: and triggered
-      // ProcessSingleton Chrome-window relaunches!).
-      const uiShellCacheDir = resolve(dataRoot, "ui-shell");
+      // Launch the unified single-window multi-tab CEF Alloy shell!
+      // CEF Chrome Runtime strictly requires every CefRequestContext cache_path to be
+      // a direct 1-level child of CefSettings.root_cache_path, so root_cache_path MUST
+      // be profilesRoot (e.g. .dgb-data/profiles -> children dmm-shared, fanza-shared, .ui-shell).
+      const profilesRoot = launcher.store.getResolvedProfilesRoot();
+      const screenshotsDir = launcher.store.getResolvedScreenshotsDir();
+      const settings = launcher.store.getSettings();
+      const rootCacheDir = profilesRoot;
+      const uiShellCacheDir = resolve(profilesRoot, ".ui-shell");
+      mkdirSync(profilesRoot, { recursive: true });
       mkdirSync(uiShellCacheDir, { recursive: true });
-      console.log(`   Window Mode  : Native CEF Alloy Window (close window to quit)\n`);
-      uiWindowChild = spawn(
-        cefBin,
-        [
-          `--dgb-url=${uiUrl}`,
-          `--dgb-profile-dir=${uiShellCacheDir}`,
-          "--dgb-ui-mode=1",
-          "--dgb-low-memory=1",
-          "--dgb-strip-shell=0",
-          "--dgb-max-cache-mb=16",
-          "--dgb-width=1180",
-          "--dgb-height=780",
-        ],
-        { cwd: dirname(cefBin), stdio: "ignore" }
-      );
-      uiWindowChild.once("exit", () => {
+      mkdirSync(screenshotsDir, { recursive: true });
+
+      const prewarmList = [resolve(profilesRoot, "dmm-shared")];
+      if (existsSync(resolve(profilesRoot, "fanza-shared"))) {
+        prewarmList.push(resolve(profilesRoot, "fanza-shared"));
+      }
+
+      const shellArgs = [
+        "--dgb-shell-mode=1",
+        `--dgb-url=${uiUrl}`,
+        `--dgb-chrome-url=${uiUrl}/chrome`,
+        `--dgb-root-cache-dir=${rootCacheDir}`,
+        `--dgb-prewarm-profiles=${prewarmList.join(",")}`,
+        `--dgb-profile-dir=${uiShellCacheDir}`,
+        `--dgb-screenshots-dir=${screenshotsDir}`,
+        `--dgb-user-agent=${settings.memoryProfile.userAgent}`,
+        `--dgb-max-cache-mb=${settings.memoryProfile.maxHttpCacheMb}`,
+        `--dgb-v8-max-heap-mb=${settings.memoryProfile.v8MaxHeapMb ?? 1024}`,
+        `--dgb-low-memory=${settings.lowMemoryByDefault ? "1" : "0"}`,
+        `--dgb-strip-shell=${settings.stripShellByDefault ? "1" : "0"}`,
+        "--dgb-width=1280",
+        "--dgb-height=760",
+      ];
+      if (proxyStats.listenUrl) {
+        shellArgs.push(`--dgb-proxy=${proxyStats.listenUrl}`);
+      }
+
+      console.log(`   Window Mode  : Unified Multi-Tab CEF Alloy Shell (close window to quit)\n`);
+      uiWindowChild = spawn(cefBin, shellArgs, {
+        cwd: dirname(cefBin),
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+      launcher.attachShellProcess(uiWindowChild, () => {
         void shutdown();
       });
     } else {
