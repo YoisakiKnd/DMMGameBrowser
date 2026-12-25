@@ -580,6 +580,32 @@ void DgbClient::show_osd_toast(CefRefPtr<CefBrowser> browser,
   frame->ExecuteJavaScript(script, "", 0);
 }
 
+bool DgbClient::OnBeforePopup(
+    CefRefPtr<CefBrowser> browser,
+    CefRefPtr<CefFrame> /*frame*/,
+    int /*popup_id*/,
+    const CefString& target_url,
+    const CefString& /*target_frame_name*/,
+    WindowOpenDisposition /*target_disposition*/,
+    bool /*user_gesture*/,
+    const CefPopupFeatures& /*popupFeatures*/,
+    CefWindowInfo& windowInfo,
+    CefRefPtr<CefClient>& /*client*/,
+    CefBrowserSettings& /*settings*/,
+    CefRefPtr<CefDictionaryValue>& /*extra_info*/,
+    bool* /*no_javascript_access*/) {
+  CEF_REQUIRE_UI_THREAD();
+  const std::string url = target_url.ToString();
+  // Keep target="_blank" links (e.g. clicking a game from DMM portal) inside
+  // the clean Alloy window instead of spawning a Chrome-styled popup window.
+  if (!url.empty() && browser && browser->GetMainFrame()) {
+    browser->GetMainFrame()->LoadURL(target_url);
+    return true;
+  }
+  windowInfo.runtime_style = CEF_RUNTIME_STYLE_ALLOY;
+  return false;
+}
+
 void DgbClient::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
   CEF_REQUIRE_UI_THREAD();
   browsers_.push_back(browser);

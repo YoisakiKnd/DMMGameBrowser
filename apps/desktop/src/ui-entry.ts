@@ -164,20 +164,26 @@ async function runWithServer(
 
   if (!noOpen) {
     if (!preferExternalBrowser && cefBin) {
-      // Open the WinUI 3 launcher inside a dedicated native CEF Alloy desktop window
-      // (no browser tabs, no address bar, pure in-memory UI cache -> zero disk clutter).
+      // Open the WinUI 3 launcher inside a dedicated native CEF Alloy desktop window.
+      // Give it an explicit isolated root_cache_path inside dataRoot so CEF 120+ never
+      // falls back to %LocalAppData%\CEF\User Data (which wrote to C: and triggered
+      // ProcessSingleton Chrome-window relaunches!).
+      const uiShellCacheDir = resolve(dataRoot, "ui-shell");
+      mkdirSync(uiShellCacheDir, { recursive: true });
       console.log(`   Window Mode  : Native CEF Alloy Window (close window to quit)\n`);
       uiWindowChild = spawn(
         cefBin,
         [
           `--dgb-url=${uiUrl}`,
+          `--dgb-profile-dir=${uiShellCacheDir}`,
           "--dgb-ui-mode=1",
           "--dgb-low-memory=1",
           "--dgb-strip-shell=0",
+          "--dgb-max-cache-mb=16",
           "--dgb-width=1180",
           "--dgb-height=780",
         ],
-        { stdio: "ignore", windowsHide: true }
+        { stdio: "ignore" }
       );
       uiWindowChild.once("exit", () => {
         void shutdown();

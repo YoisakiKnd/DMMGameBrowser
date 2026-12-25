@@ -44,6 +44,16 @@ class DgbApp : public CefApp, public CefBrowserProcessHandler {
 
   void OnContextInitialized() override;
 
+  // Prevent CEF 120+ Chrome Bootstrap from spawning a full Chrome-styled window
+  // on duplicate/relaunch singleton events.
+  bool OnAlreadyRunningAppRelaunch(
+      CefRefPtr<CefCommandLine> command_line,
+      const CefString& current_directory) override {
+    (void)command_line;
+    (void)current_directory;
+    return true;
+  }
+
  private:
   LaunchOptions opts_;
 
